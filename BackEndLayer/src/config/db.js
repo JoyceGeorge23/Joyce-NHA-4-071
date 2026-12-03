@@ -1,4 +1,13 @@
 const mongoose = require("mongoose");
+const dns = require("node:dns");
+
+// Ensure DNS lookup for MongoDB Atlas SRV records succeeds on Windows
+try {
+  dns.setDefaultResultOrder("ipv4first");
+  dns.setServers(["8.8.8.8", "1.1.1.1"]);
+} catch (e) {
+  // Ignore DNS config fallback
+}
 
 /**
  * Connects to the MongoDB database Atlas using Mongoose.
