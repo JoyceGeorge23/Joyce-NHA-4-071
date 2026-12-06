@@ -24,22 +24,41 @@ const allowedOrigins = (process.env.CLIENT_URL || "http://localhost:5173")
   .map((o) => o.trim().replace(/\/$/, ""))
   .filter(Boolean);
 
-app.use(helmet());
+const isAllowedOrigin = (origin) => {
+  if (!origin) return true;
+  const clean = origin.replace(/\/$/, "");
+  if (allowedOrigins.includes(clean) || allowedOrigins.includes("*")) {
+    return true;
+  }
+  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(clean)) {
+    return true;
+  }
+  if (/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.vercel\.app$/i.test(clean)) {
+    return true;
+  }
+  return false;
+};
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    if (isAllowedOrigin(origin)) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With"],
+  optionsSuccessStatus: 200,
+};
+
+// Apply CORS before Helmet & routes, and handle all preflight OPTIONS requests (Express 5 safe regex)
+app.use(cors(corsOptions));
+app.options(/.*/, cors(corsOptions));
+
 app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (!origin) return callback(null, true);
-      const clean = origin.replace(/\/$/, "");
-      if (
-        allowedOrigins.includes(clean) ||
-        allowedOrigins.includes("*") ||
-        clean === "http://localhost:5173"
-      ) {
-        return callback(null, true);
-      }
-      return callback(null, false);
-    },
-    credentials: true,
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
   }),
 );
 app.use(express.json({ limit: "10kb" }));
@@ -70,5 +89,22 @@ app.use("/api/admin", adminRoutes);
 app.get("/api/health", (req, res) => {
   res.status(200).json({ status: "ok", message: "Morshed API is running!" });
 });
+
+// Ensure server errors still include proper CORS headers
+app.use((err, req, res, next) => {
+  const origin = req.headers.origin;
+  if (origin && isAllowedOrigin(origin)) {
+    res.setHeader("Access-Control-Allow-Origin", origin);
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+    res.setHeader("Vary", "Origin");
+  }
+  const status = err.status || err.statusCode || 500;
+  res.status(status).json({
+    success: false,
+    message: err.message || "Internal server error",
+  });
+});
+
+app.isAllowedOrigin = isAllowedOrigin;
 
 module.exports = app;
