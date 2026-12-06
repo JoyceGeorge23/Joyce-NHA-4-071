@@ -78,3 +78,6 @@ FrontEndLayer/coverage/
 # Frontend Misc
 FrontEndLayer/.cache/
 AGENTS.md
+
+# Local Test Credentials Reference (Never commit passwords)
+TEST_CREDENTIALS.md

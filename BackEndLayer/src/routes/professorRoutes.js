@@ -7,6 +7,7 @@ const {
   assignmentSchema,
   attendanceSchema,
   updateProfileSchema,
+  createOfferingSchema,
 } = require("../validations/professorValidation");
 const professorController = require("../controllers/professorController");
 
@@ -19,8 +20,15 @@ router.get("/performance", professorController.getPerformance);
 router.get("/profile", professorController.getProfile);
 router.patch("/profile", validate(updateProfileSchema), professorController.updateProfile);
 router.get("/notifications", professorController.getNotifications);
+router.post("/notifications", professorController.sendNotification);
+router.delete("/notifications/:notificationId", professorController.deleteNotification);
 router.get("/schedule", professorController.getSchedule); // My Schedule
 router.get("/offerings", professorController.getMyOfferings); // My Courses
+router.post(
+  "/offerings",
+  validate(createOfferingSchema),
+  professorController.createOffering,
+); // Create Course + Offering
 router.get(
   "/offerings/:offeringId/students",
   professorController.getOfferingStudents,

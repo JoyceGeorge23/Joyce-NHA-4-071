@@ -54,10 +54,11 @@ export const roleNavConfig = {
   ],
   advisor: [
     { to: ROUTES.ADVISOR.DASHBOARD, label: "Dashboard", icon: LayoutDashboard },
+    { to: ROUTES.ADVISOR.AT_RISK, label: "At-Risk Monitoring", icon: AlertTriangle },
     { to: ROUTES.ADVISOR.STUDENTS, label: "Student List", icon: Users },
     { to: ROUTES.ADVISOR.SESSIONS, label: "Advising Sessions", icon: UserCheck },
     { to: ROUTES.ADVISOR.GRADUATION, label: "Graduation Requirements", icon: GraduationCap },
-    { to: ROUTES.ADVISOR.ISSUES, label: "Issue Resolution", icon: AlertTriangle },
+    { to: ROUTES.ADVISOR.ISSUES, label: "Issue Resolution", icon: MessageSquare },
   ],
   admin: [
     { to: ROUTES.ADMIN.DASHBOARD, label: "Dashboard", icon: LayoutDashboard },

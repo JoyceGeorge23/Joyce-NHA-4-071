@@ -1,6 +1,6 @@
 import { createAsyncThunk } from '@reduxjs/toolkit';
 import {
-  getProfessorProfile, getMyOfferings, submitStudentGrade,
+  getProfessorProfile, getMyOfferings, createProfessorOffering, submitStudentGrade,
   getProfessorDashboard, getProfessorNotifications,
   getProfessorGradesOverview, getProfessorPerformance,
   getProfessorSchedule, getOfferingStudents, createAssignment,
@@ -153,7 +153,15 @@ export const addAssignment = createAsyncThunk(
 export const fetchProfessorCourses = createAsyncThunk(
   'professor/fetchCourses', async (_, { rejectWithValue }) => {
     const result = await getMyOfferings();
-    if (!result.success) return dummyOfferings;
+    if (!result.success) return rejectWithValue(result.error || 'Failed to load courses');
+    return result.data;
+  }
+);
+
+export const createProfessorCourse = createAsyncThunk(
+  'professor/createCourse', async (courseData, { rejectWithValue }) => {
+    const result = await createProfessorOffering(courseData);
+    if (!result.success) return rejectWithValue(result.error || 'Failed to create course');
     return result.data;
   }
 );
@@ -195,52 +203,120 @@ export const fetchGlobalAssignments = createAsyncThunk(
 );
 
 export const fetchAttendanceRecords = createAsyncThunk(
-  'professor/fetchAttendance', async (_, { rejectWithValue }) => {
+  'professor/fetchAttendance', async (requestedOfferingId, { rejectWithValue }) => {
     try {
       const offeringsResult = await getMyOfferings();
-      const offerings = (offeringsResult.success ? offeringsResult.data : dummyOfferings) || [];
-      let allStudents = [];
-      for (const offering of offerings.slice(0, 5)) {
-        const oid = offering._id;
-        const attResult = await getAttendanceRecords(oid);
-        if (attResult.success && Array.isArray(attResult.data)) {
-          attResult.data.forEach((record) => {
-            (record.records || []).forEach((r) => {
-              const existing = allStudents.find((s) => String(s.id) === String(r.studentId));
-              if (existing) {
-                existing.total = (existing.total || 0) + 1;
-                if (r.status === 'present') existing.present = (existing.present || 0) + 1;
-              } else {
-                allStudents.push({
-                  id: r.studentId,
-                  name: typeof r.studentId === 'object' ? (r.studentId.name || 'Student') : 'Student',
-                  roll: '',
-                  semester: '',
-                  total: 1,
-                  present: r.status === 'present' ? 1 : 0,
-                  status: r.status,
-                });
-              }
-            });
-          });
-        }
+      const offerings = offeringsResult.success && Array.isArray(offeringsResult.data)
+        ? offeringsResult.data
+        : [];
+
+      if (offerings.length === 0) {
+        return {
+          offerings: [],
+          activeOfferingId: '',
+          sessions: [],
+          students: [],
+          metrics: { total: 0, present: 0, presentRate: '0%', absent: 0, absentRate: '0%', late: 0, onLeave: 0 },
+        };
       }
-      const students = allStudents.map((s) => ({
+
+      const activeOffering =
+        offerings.find((o) => String(o._id) === String(requestedOfferingId)) ||
+        offerings.find((o) => (o.enrolledCount || 0) > 0) ||
+        offerings[0];
+      const activeOfferingId = String(activeOffering._id);
+      const semesterLabel = activeOffering.semesterId?.name || activeOffering.semesterId?.code || 'Current';
+
+      const [studentsResult, attResult] = await Promise.all([
+        getOfferingStudents(activeOfferingId),
+        getAttendanceRecords(activeOfferingId),
+      ]);
+
+      const enrolledList = studentsResult.success && Array.isArray(studentsResult.data) ? studentsResult.data : [];
+      const sessions = attResult.success && Array.isArray(attResult.data) ? attResult.data : [];
+
+      const studentMap = new Map();
+
+      const makeInitials = (name) =>
+        String(name || 'ST')
+          .split(' ')
+          .filter(Boolean)
+          .map((p) => p[0])
+          .join('')
+          .toUpperCase()
+          .slice(0, 2) || 'ST';
+
+      for (const s of enrolledList) {
+        const sid = String(s._id);
+        const fullName = s.userId?.name || 'Student';
+        studentMap.set(sid, {
+          id: sid,
+          name: fullName,
+          avatar: makeInitials(fullName),
+          roll: s.userId?.universityId || sid.slice(-6).toUpperCase(),
+          semester: semesterLabel,
+          total: 0,
+          present: 0,
+          status: 'present',
+        });
+      }
+
+      // Process attendance sessions (sorted newest first by backend)
+      sessions.forEach((session, sessionIdx) => {
+        (session.records || []).forEach((r) => {
+          const isObj = r.studentId && typeof r.studentId === 'object';
+          const sid = isObj ? String(r.studentId._id || '') : String(r.studentId || '');
+          if (!sid) return;
+
+          if (!studentMap.has(sid)) {
+            const fullName = (isObj && r.studentId.userId?.name) || 'Student';
+            const roll = (isObj && r.studentId.userId?.universityId) || sid.slice(-6).toUpperCase();
+            studentMap.set(sid, {
+              id: sid,
+              name: fullName,
+              avatar: makeInitials(fullName),
+              roll,
+              semester: semesterLabel,
+              total: 0,
+              present: 0,
+              status: r.status || 'present',
+            });
+          }
+
+          const entry = studentMap.get(sid);
+          entry.total += 1;
+          if (r.status === 'present' || r.status === 'late') {
+            entry.present += 1;
+          }
+          // Most recent session determines default status
+          if (sessionIdx === 0 && r.status) {
+            entry.status = r.status;
+          }
+        });
+      });
+
+      const students = Array.from(studentMap.values()).map((s) => ({
         ...s,
-        attendance: s.total > 0 ? Math.round((s.present / s.total) * 100) + '%' : '0%',
+        attendancePct: s.total > 0 ? Math.round((s.present / s.total) * 100) : 100,
+        attendance: s.total > 0 ? `${Math.round((s.present / s.total) * 100)}%` : '100%',
       }));
+
       const total = students.length;
-      const present = students.filter((s) => s.present > 0).length;
-      const absent = students.filter((s) => s.status === 'absent' || s.present === 0).length;
-      const presentCount = students.reduce((sum, s) => sum + (s.present || 0), 0);
-      const totalAttendance = students.reduce((sum, s) => sum + (s.total || 0), 0);
-      const presentRate = totalAttendance > 0 ? Math.round((presentCount / totalAttendance) * 100) + '%' : '0%';
+      const present = students.filter((s) => s.status === 'present').length;
+      const absent = students.filter((s) => s.status === 'absent').length;
+      const late = students.filter((s) => s.status === 'late').length;
+      const presentRate = total > 0 ? `${Math.round(((present + late) / total) * 100)}%` : '0%';
+      const absentRate = total > 0 ? `${Math.round((absent / total) * 100)}%` : '0%';
+
       return {
+        offerings,
+        activeOfferingId,
+        sessions,
         students,
-        metrics: { total, present, presentRate, absent, absentRate: absent > 0 ? Math.round((absent / total) * 100) + '%' : '0%', onLeave: 0 },
+        metrics: { total, present, presentRate, absent, absentRate, late, onLeave: late },
       };
     } catch (err) {
-      return { students: [], metrics: { total: 0, present: 0, presentRate: '0%', absent: 0, absentRate: '0%', onLeave: 0 } };
+      return rejectWithValue(err?.message || 'Failed to load attendance records');
     }
   }
 );

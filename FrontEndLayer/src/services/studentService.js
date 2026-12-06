@@ -59,8 +59,11 @@ export const getMyComplaints = () =>
   fetchService('/students/complaints', { method: 'GET' }, ComplaintResponseSchema);
 
 export const submitComplaint = (data) => {
-  const payload = ComplaintRequestSchema.parse(data);
-  return fetchService('/complaints', { method: 'POST', data: payload }, ComplaintItemSchema);
+  const parsed = ComplaintRequestSchema.safeParse(data);
+  if (!parsed.success) {
+    return { success: false, error: parsed.error.issues[0]?.message || 'Invalid complaint data' };
+  }
+  return fetchService('/complaints', { method: 'POST', data: parsed.data }, ComplaintItemSchema);
 };
 
 export const getMyPayments = () =>

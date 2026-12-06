@@ -4,6 +4,7 @@ import { loginUser, registerUser, forgotPassword, logoutUser, getCurrentUser } f
 export const login = createAsyncThunk(
   'auth/login',
   async (credentials, { rejectWithValue }) => {
+    localStorage.removeItem('accessToken');
     const result = await loginUser(credentials);
     if (!result.success) return rejectWithValue(result.error);
     if (result.data?.token) {
@@ -34,9 +35,14 @@ export const forgotPasswordAction = createAsyncThunk(
 export const logout = createAsyncThunk(
   'auth/logout',
   async (_, { rejectWithValue }) => {
-    const result = await logoutUser();
-    localStorage.removeItem('accessToken');
-    if (!result.success) return rejectWithValue(result.error);
+    try {
+      await logoutUser();
+    } catch (_) {
+      // Ignore network errors on logout; always clear client session
+    } finally {
+      localStorage.removeItem('accessToken');
+      sessionStorage.clear();
+    }
     return null;
   }
 );

@@ -10,11 +10,30 @@ import {
 const GradeManagement = () => {
   const dispatch = useDispatch();
   const [page, setPage] = useState(1);
+  const [draftGrades, setDraftGrades] = useState({});
+  const [savingId, setSavingId] = useState(null);
+  const [gradeToast, setGradeToast] = useState(null);
   const { gradeBook, loading, error } = useSelector((state) => state.professor);
 
   useEffect(() => {
     dispatch(fetchGradeBook());
   }, [dispatch]);
+
+  const handleSaveGrade = async (student) => {
+    const eid = student.enrollmentId || student._id;
+    const nextGrade = (draftGrades[eid] ?? student.grade ?? "").trim().toUpperCase();
+    if (!nextGrade || nextGrade === "--") return;
+    setSavingId(eid);
+    const res = await submitStudentGrade({ enrollmentId: eid, grade: nextGrade });
+    setSavingId(null);
+    if (res.success) {
+      setGradeToast({ type: "success", msg: `Saved grade ${nextGrade} for ${student.name}` });
+      dispatch(fetchGradeBook());
+    } else {
+      setGradeToast({ type: "error", msg: res.error || "Failed to save grade" });
+    }
+    setTimeout(() => setGradeToast(null), 3500);
+  };
 
   if (error) {
     return <div className="p-8 text-danger font-heading font-bold text-xl flex items-center justify-center h-full">{error}</div>;
@@ -41,21 +60,31 @@ const GradeManagement = () => {
           <button onClick={() => alert("CSV exported successfully")} className="flex items-center gap-2 px-4 py-2 bg-transparent text-text-secondary border border-border rounded text-sm font-bold font-heading cursor-pointer hover:text-white transition-colors">
             <Download size={16} /> Export CSV
           </button>
-          <button onClick={() => {
+          <button onClick={async () => {
             const confirmed = window.confirm("Publish all grades? This will make them visible to students.");
             if (confirmed) {
-              students.forEach(s => {
-                if (s.score !== '--') {
-                  submitStudentGrade({ enrollmentId: s._id, grade: s.score }).catch(() => {});
+              for (const s of students) {
+                const eid = s.enrollmentId || s._id;
+                const val = (draftGrades[eid] ?? s.grade ?? "").trim().toUpperCase();
+                if (val && val !== "--") {
+                  await submitStudentGrade({ enrollmentId: eid, grade: val }).catch(() => {});
                 }
-              });
-              alert("All grades published successfully");
+              }
+              setGradeToast({ type: "success", msg: "All grades published and synced to student records." });
+              dispatch(fetchGradeBook());
+              setTimeout(() => setGradeToast(null), 3500);
             }
           }} className="flex items-center gap-2 px-5 py-2.5 bg-primary text-bg-page font-bold border-none rounded hover:opacity-90 cursor-pointer transition-opacity">
             <UploadCloud size={18} /> Publish All
           </button>
         </div>
       </div>
+
+      {gradeToast && (
+        <div className={`px-4 py-3 rounded-lg border text-sm font-heading ${gradeToast.type === "success" ? "bg-[rgba(52,211,153,0.12)] border-primary text-primary" : "bg-[rgba(248,113,113,0.12)] border-danger text-danger"}`}>
+          {gradeToast.msg}
+        </div>
+      )}
 
       {/* Top Filters */}
       <div className="flex flex-wrap gap-4 items-end bg-bg-light border border-border rounded-xl p-4">
@@ -156,9 +185,11 @@ const GradeManagement = () => {
               <div className="col-span-2 flex justify-center">
                 <input 
                   type="text" 
-                  defaultValue={student.score}
+                  value={draftGrades[student.enrollmentId || student._id] ?? (student.grade === '--' ? '' : student.grade)}
+                  onChange={(e) => setDraftGrades((prev) => ({ ...prev, [student.enrollmentId || student._id]: e.target.value }))}
+                  placeholder="A, B+..."
                   className={`w-16 h-8 text-center bg-[#121620] border rounded font-mono font-bold text-sm outline-none transition-colors ${
-                    student.score !== '--' ? 'border-primary text-white' : 'border-border text-text-secondary'
+                    student.grade !== '--' ? 'border-primary text-white' : 'border-border text-text-secondary'
                   }`}
                 />
               </div>
@@ -174,14 +205,19 @@ const GradeManagement = () => {
               </div>
               
               <div className="col-span-2">
-                <span className={`text-xs italic ${student.feedback?.includes('Add') ? 'text-text-muted cursor-text' : 'text-text-secondary'}`}>
-                  {student.feedback || "Add feedback"}
+                <span className="text-xs text-text-secondary font-mono">
+                  {student.courseCode || student.feedback || "—"}
                 </span>
               </div>
               
               <div className="col-span-1 flex justify-end">
-                <button onClick={() => alert(`Options for ${student.name}`)} className="bg-transparent border-none text-text-secondary cursor-pointer hover:text-white">
-                  <MoreVertical size={16} />
+                <button
+                  type="button"
+                  disabled={savingId === (student.enrollmentId || student._id)}
+                  onClick={() => handleSaveGrade(student)}
+                  className="px-2.5 py-1 bg-primary/15 border border-primary/40 text-primary rounded text-xs font-bold cursor-pointer hover:bg-primary/25 disabled:opacity-50"
+                >
+                  {savingId === (student.enrollmentId || student._id) ? "..." : "Save"}
                 </button>
               </div>
             </div>

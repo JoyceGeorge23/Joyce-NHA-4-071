@@ -8,13 +8,15 @@ import {
 } from 'lucide-react';
 import { LoginRequestSchema } from '../../Schemas/RequestSchemas/authSchemas';
 import { useAuth } from '../../hooks/useAuth';
+import { useLanguage } from '../../i18n/LanguageContext';
+import LanguageSwitcher from '../../shared/components/LanguageSwitcher';
 import { ROUTES } from '../../routes/RoutePaths';
 
 const ROLE_OPTIONS = [
-  { value: 'student', label: 'Student', icon: GraduationCap },
-  { value: 'professor', label: 'Professor', icon: Presentation },
-  { value: 'advisor', label: 'Advisor', icon: ClipboardList },
-  { value: 'admin', label: 'Admin', icon: Shield },
+  { value: 'student', icon: GraduationCap },
+  { value: 'professor', icon: Presentation },
+  { value: 'advisor', icon: ClipboardList },
+  { value: 'admin', icon: Shield },
 ];
 
 const ROLE_DASHBOARD = {
@@ -27,6 +29,7 @@ const ROLE_DASHBOARD = {
 const LoginPage = () => {
   const navigate = useNavigate();
   const { login, loading, error, user, isAuthenticated, clearError } = useAuth();
+  const { t, isRtl } = useLanguage();
   const [showPassword, setShowPassword] = useState(false);
   const [selectedRole, setSelectedRole] = useState('student');
 
@@ -76,21 +79,18 @@ const LoginPage = () => {
               Morshed
             </h1>
             <p className='opacity-50 text-white w-lg'>
-              The next-generation academic portal for high-
-              performance learning and collaborative
-              research management.
+              {t('auth.brandTagline')}
             </p>
           </div>
 
           <div className="relative z-10 space-y-2">
             <p className="font-['Hanken_Grotesk'] text-lg text-[#E0D2FF] max-w-[384px] leading-relaxed opacity-90">
-              Your all-in-one academic management platform
+              {t('auth.platformCaption')}
             </p>
             <div className="flex items-center gap-2">
               <Shield className='text-white' size={22}/>
               <span className="font-['IBM_Plex_Sans'] font-semibold text-xs text-white/80 uppercase tracking-[1.2px]">
-                
-                Private &amp; Secure
+                {t('auth.privateSecure')}
               </span>
             </div>
           </div>
@@ -98,19 +98,22 @@ const LoginPage = () => {
 
         <div className="flex-1 px-16 py-[50.8px]">
           <div className="max-w-[422px]">
-            <div className="pb-8">
-              <h2 className="font-['Hanken_Grotesk'] font-semibold text-3xl text-[#1D1B20]">
-                Welcome Back
-              </h2>
-              <p className="font-['Hanken_Grotesk'] text-base text-[#494551] mt-2">
-                Enter your credentials to access your dashboard.
-              </p>
+            <div className="flex items-start justify-between gap-3 pb-8">
+              <div>
+                <h2 className="font-['Hanken_Grotesk'] font-semibold text-3xl text-[#1D1B20]">
+                  {t('auth.welcomeBack')}
+                </h2>
+                <p className="font-['Hanken_Grotesk'] text-base text-[#494551] mt-2">
+                  {t('auth.loginSubtitle')}
+                </p>
+              </div>
+              <LanguageSwitcher />
             </div>
 
             <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4 pb-4">
               <div className="space-y-[4.5px]">
                 <label className="font-['IBM_Plex_Sans'] font-semibold text-xs text-[#7A7582] uppercase tracking-[0.6px]">
-                  Select Your Role
+                  {t('auth.selectRole')}
                 </label>
                 <div className="flex gap-[8px]">
                   {ROLE_OPTIONS.map((role) => {
@@ -136,7 +139,7 @@ const LoginPage = () => {
                             isSelected ? 'text-[#4F378A]' : 'text-[#494551]'
                           }`}
                         >
-                          {role.label}
+                          {t(`auth.roles.${role.value}`)}
                         </span>
                       </button>
                     );
@@ -146,15 +149,15 @@ const LoginPage = () => {
 
               <div className="space-y-[4.5px]">
                 <label className="font-['IBM_Plex_Sans'] font-semibold text-xs text-[#7A7582] uppercase tracking-[0.6px]">
-                  University ID or Email
+                  {t('auth.universityIdOrEmail')}
                 </label>
                 <div className="relative">
-                  <User size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#7A7582]" />
+                  <User size={20} className="absolute start-4 top-1/2 -translate-y-1/2 text-[#7A7582]" />
                   <input
                     {...register('universityId')}
                     type="text"
-                    placeholder="e.g. j.doe@university.edu"
-                    className="w-full h-[50px] pl-12 pr-4 border border-[#CBC4D2] rounded-lg font-['Hanken_Grotesk'] text-base text-[#1D1B20] placeholder:text-[#CBC4D2] focus:outline-none focus:border-[#4F378A] transition-colors"
+                    placeholder={t('auth.emailPlaceholder')}
+                    className="w-full h-[50px] ps-12 pe-4 border border-[#CBC4D2] rounded-lg font-['Hanken_Grotesk'] text-base text-[#1D1B20] placeholder:text-[#CBC4D2] focus:outline-none focus:border-[#4F378A] transition-colors"
                   />
                 </div>
                 {errors.universityId && (
@@ -165,27 +168,27 @@ const LoginPage = () => {
               <div className="space-y-[4px]">
                 <div className="flex justify-between items-center">
                   <label className="font-['IBM_Plex_Sans'] font-semibold text-xs text-[#7A7582] uppercase tracking-[0.6px]">
-                    Password
+                    {t('auth.password')}
                   </label>
                   <Link
                     to={ROUTES.FORGOT_PASSWORD}
                     className="font-['Hanken_Grotesk'] font-bold text-xs text-[#4F378A]"
                   >
-                    Forgot Password?
+                    {t('auth.forgotPassword')}
                   </Link>
                 </div>
                 <div className="relative">
-                  <Lock size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#7A7582]" />
+                  <Lock size={16} className="absolute start-4 top-1/2 -translate-y-1/2 text-[#7A7582]" />
                   <input
                     {...register('password')}
                     type={showPassword ? 'text' : 'password'}
                     placeholder="••••••••"
-                    className="w-full h-[50px] pl-12 pr-12 border border-[#CBC4D2] rounded-lg font-['Hanken_Grotesk'] text-base text-[#1D1B20] placeholder:text-[#CBC4D2] focus:outline-none focus:border-[#4F378A] transition-colors"
+                    className="w-full h-[50px] ps-12 pe-12 border border-[#CBC4D2] rounded-lg font-['Hanken_Grotesk'] text-base text-[#1D1B20] placeholder:text-[#CBC4D2] focus:outline-none focus:border-[#4F378A] transition-colors"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-[#7A7582]"
+                    className="absolute end-4 top-1/2 -translate-y-1/2 text-[#7A7582]"
                     tabIndex={-1}
                   >
                     {showPassword ? <EyeOff size={22} /> : <Eye size={22} />}
@@ -198,7 +201,7 @@ const LoginPage = () => {
 
               {error && (
                 <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3">
-                  {typeof error === 'string' ? error : error.message || 'Invalid credentials'}
+                  {typeof error === 'string' ? error : error.message || t('auth.invalidCredentials')}
                 </div>
               )}
 
@@ -211,8 +214,8 @@ const LoginPage = () => {
                   <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 ) : (
                   <>
-                    Sign In
-                    <ArrowRight size={13.33} className="text-white" />
+                    {t('auth.signIn')}
+                    <ArrowRight size={13.33} className={`text-white ${isRtl ? 'rotate-180' : ''}`} />
                   </>
                 )}
               </button>
@@ -220,9 +223,9 @@ const LoginPage = () => {
 
             <div className="pt-8 border-t border-[#E6E0E9]">
               <p className="text-center font-['Hanken_Grotesk'] text-sm text-[#494551]">
-                Don't have an account?{' '}
+                {t('auth.noAccount')}{' '}
                 <Link to={ROUTES.REGISTER} className="text-[#4F378A] font-bold hover:underline">
-                  Sign Up
+                  {t('auth.signUp')}
                 </Link>
               </p>
             </div>

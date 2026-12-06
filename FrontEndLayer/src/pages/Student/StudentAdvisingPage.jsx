@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useAdvisingSession } from "../../hooks/useAdvisingSession";
 import { useSemester } from "../../hooks/useSemester";
 import { useStudent } from "../../hooks/useStudent";
+import { useLanguage } from "../../i18n/LanguageContext";
 import PageHeader from "../../shared/components/PageHeader";
 import StatusBadge from "../../shared/components/StatusBadge";
 import LoadingSkeleton from "../../shared/components/LoadingSkeleton";
@@ -14,6 +15,7 @@ const StudentAdvisingPage = () => {
   const { sessions, loadSessions, createSession, loading, error } = useAdvisingSession();
   const { currentSemester, loadCurrentSemester } = useSemester();
   const { profile, loadProfile } = useStudent();
+  const { t } = useLanguage();
   const [showForm, setShowForm] = useState(false);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -44,14 +46,14 @@ const StudentAdvisingPage = () => {
 
   return (
     <div className="flex flex-col gap-6 md:gap-8 max-w-[960px] mx-auto">
-      <PageHeader title="Advising" subtitle="Schedule and manage advising sessions">
+      <PageHeader title={t("advising.title")} subtitle={t("advising.subtitle")}>
         <button
           className={`${btnPrimary} ${!hasAdvisor || !currentSemester?._id ? "opacity-50 cursor-not-allowed" : ""}`}
           onClick={() => hasAdvisor && currentSemester?._id && setShowForm(!showForm)}
           disabled={!hasAdvisor || !currentSemester?._id}
         >
           <Plus size={16} />
-          <span className="hidden sm:inline">New Session</span>
+          <span className="hidden sm:inline">{t("advising.newSession")}</span>
         </button>
       </PageHeader>
 
@@ -63,9 +65,9 @@ const StudentAdvisingPage = () => {
         <div className="flex items-start gap-3 p-4 bg-warning/10 border border-warning rounded-lg">
           <AlertTriangle size={20} color="#B8860B" className="shrink-0 mt-0.5" />
           <div>
-            <p className="font-heading font-semibold text-sm text-text-primary m-0">No Advisor Assigned</p>
+            <p className="font-heading font-semibold text-sm text-text-primary m-0">{t("advising.noAdvisorTitle")}</p>
             <p className="font-heading text-sm text-text-secondary m-0 mt-1">
-              You don&apos;t have an academic advisor yet. Please contact the administration office to get an advisor assigned before you can request an advising session.
+              {t("advising.noAdvisorDesc")}
             </p>
           </div>
         </div>
@@ -73,22 +75,22 @@ const StudentAdvisingPage = () => {
 
       {!currentSemester && !loading && !noAdvisor && (
         <div className="p-4 bg-warning/10 border border-warning rounded-lg text-warning font-heading text-sm">
-          No active semester found. Advising sessions cannot be created at this time.
+          {t("advising.noSemester")}
         </div>
       )}
 
       {showForm && hasAdvisor && (
         <div className="bg-white border border-primary rounded-xl p-4 sm:p-6">
           <h3 className="font-heading font-semibold text-base sm:text-lg m-0 mb-4 text-text-primary">
-            Schedule Advising Session
+            {t("advising.formTitle")}
           </h3>
           {currentSemester?.name && (
             <p className="font-heading text-xs text-text-muted m-0 mb-3">
-              Semester: {currentSemester.name}
+              {t("advising.semesterLabel", { name: currentSemester.name })}
             </p>
           )}
           <textarea
-            placeholder="Describe what you would like to discuss..."
+            placeholder={t("advising.notesPlaceholder")}
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             rows={4}
@@ -100,13 +102,13 @@ const StudentAdvisingPage = () => {
               disabled={!notes.trim() || !currentSemester?._id || submitting}
               className={`${btnPrimary} ${!notes.trim() || !currentSemester?._id || submitting ? "opacity-50" : ""}`}
             >
-              {submitting ? "Submitting..." : "Request Session"}
+              {submitting ? t("common.submitting") : t("advising.requestSession")}
             </button>
             <button
               onClick={() => setShowForm(false)}
               className="px-4 py-2 border border-text-muted rounded-lg bg-transparent text-primary font-body text-sm sm:text-base cursor-pointer"
             >
-              Cancel
+              {t("common.cancel")}
             </button>
           </div>
         </div>
@@ -114,12 +116,12 @@ const StudentAdvisingPage = () => {
 
       <div className="flex flex-col gap-3 sm:gap-4">
         <h3 className="font-heading font-semibold text-lg sm:text-xl m-0 text-text-primary">
-          Session History
+          {t("advising.historyTitle")}
         </h3>
 
         {(!sessions || sessions.length === 0) ? (
           <div className="p-8 text-center font-heading text-text-muted">
-            No advising sessions found.
+            {t("advising.empty")}
           </div>
         ) : (
           sessions.map((session) => (
@@ -128,7 +130,7 @@ const StudentAdvisingPage = () => {
                 <div className="flex items-center gap-3">
                   <Calendar size={20} color="#4F378A" />
                   <span className="font-heading font-semibold text-sm sm:text-base text-text-primary">
-                    {session.createdAt ? format(new Date(session.createdAt), "MMM dd, yyyy") : "Date TBD"}
+                    {session.createdAt ? format(new Date(session.createdAt), "MMM dd, yyyy") : t("advising.dateTbd")}
                   </span>
                 </div>
                 <StatusBadge status={session.status} />

@@ -13,7 +13,7 @@ exports.getDashboard = async (req, res) => {
 exports.getUsers = async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 20;
+    const limit = parseInt(req.query.limit) || 100;
     const role = req.query.role;
     const result = await adminService.getUsers(page, limit, role);
     res.status(200).json({ success: true, data: result });

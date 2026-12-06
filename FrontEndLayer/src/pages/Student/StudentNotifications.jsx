@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNotification } from "../../hooks/useNotification";
+import { useLanguage } from "../../i18n/LanguageContext";
 import PageHeader from "../../shared/components/PageHeader";
 import LoadingSkeleton from "../../shared/components/LoadingSkeleton";
 import { Search, AlertCircle, Bell, MessageSquare, Info, CheckCheck, RotateCcw } from "lucide-react";
@@ -24,6 +25,7 @@ const TYPES = ["All", "urgent", "academic", "info", "system"];
 
 const StudentNotifications = () => {
   const { notifications, loadNotifications, loading, error, markRead, markAllRead, toggleRead } = useNotification();
+  const { t } = useLanguage();
   const [search, setSearch] = useState("");
   const [readFilter, setReadFilter] = useState("All");
   const [typeFilter, setTypeFilter] = useState("All");
@@ -57,7 +59,7 @@ const StudentNotifications = () => {
 
   return (
     <div className="flex flex-col gap-6 md:gap-8 max-w-[960px] mx-auto">
-      <PageHeader title="Notifications" subtitle="New grades, assignment feedback, and schedule changes." />
+      <PageHeader title={t("notifications.title")} subtitle={t("notifications.subtitle")} />
 
       {error && (
         <div className="p-4 bg-danger/10 border border-danger rounded-lg text-danger font-heading text-sm">{error}</div>
@@ -68,7 +70,7 @@ const StudentNotifications = () => {
           <Search size={20} color="#7A7582" />
           <input
             type="text"
-            placeholder="Search notifications..."
+            placeholder={t("notifications.searchPlaceholder")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="flex-1 border-none outline-none font-heading text-sm sm:text-base bg-transparent"
@@ -81,7 +83,7 @@ const StudentNotifications = () => {
             className="flex items-center gap-2 px-3 sm:px-4 py-3 bg-primary text-white font-heading text-xs sm:text-sm font-semibold rounded-lg border-none cursor-pointer hover:bg-primary/90 transition-colors"
           >
             <CheckCheck size={18} />
-            <span className="hidden sm:inline">Mark All Read</span>
+            <span className="hidden sm:inline">{t("notifications.markAllRead")}</span>
           </button>
         )}
       </div>
@@ -97,21 +99,21 @@ const StudentNotifications = () => {
                 : "bg-white text-text-secondary border-border-color hover:border-primary"
             }`}
           >
-            {f}
+            {t(`notifications.filters.${f}`)}
           </button>
         ))}
         <span className="w-[1px] h-5 bg-border-color mx-1" />
-        {TYPES.map((t) => (
+        {TYPES.map((typeItem) => (
           <button
-            key={t}
-            onClick={() => setTypeFilter(t)}
+            key={typeItem}
+            onClick={() => setTypeFilter(typeItem)}
             className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full font-heading text-xs sm:text-sm border cursor-pointer transition-colors ${
-              typeFilter === t
+              typeFilter === typeItem
                 ? "bg-primary text-white border-primary"
                 : "bg-white text-text-secondary border-border-color hover:border-primary"
             }`}
           >
-            {t === "All" ? "All" : t.charAt(0).toUpperCase() + t.slice(1)}
+            {t(`notifications.types.${typeItem}`)}
           </button>
         ))}
       </div>
@@ -119,7 +121,7 @@ const StudentNotifications = () => {
       <div className="flex flex-col gap-2">
         {filtered.length === 0 ? (
           <div className="p-8 text-center font-heading text-text-muted">
-            No notifications found.
+            {t("notifications.empty")}
           </div>
         ) : (
           filtered.map((notif) => {
@@ -134,7 +136,7 @@ const StudentNotifications = () => {
                 className="flex gap-3 sm:gap-4 p-3 sm:p-4 border border-border-color rounded-xl shadow-sm cursor-pointer transition-all duration-200 hover:shadow-md select-none"
                 style={{
                   background: notif.read ? "#FFFFFF" : "rgba(79, 55, 138, 0.04)",
-                  borderLeft: `4px solid ${color}`,
+                  borderInlineStart: `4px solid ${color}`,
                   opacity: isMarking ? 0.6 : 1,
                 }}
               >
@@ -152,7 +154,7 @@ const StudentNotifications = () => {
                       </h4>
                       {!notif.read && (
                         <span className="text-[10px] sm:text-[11px] font-bold text-white bg-primary px-[5px] sm:px-[6px] py-[1px] rounded-full leading-normal shrink-0">
-                          NEW
+                          {t("notifications.newBadge")}
                         </span>
                       )}
                     </div>
@@ -168,7 +170,7 @@ const StudentNotifications = () => {
                   <button
                     onClick={(e) => { e.stopPropagation(); toggleRead(nid); }}
                     className="self-center p-1.5 rounded-lg bg-transparent border-none cursor-pointer hover:bg-border-color/30 transition-colors shrink-0"
-                    title="Mark as unread"
+                    title={t("notifications.markUnread")}
                   >
                     <RotateCcw size={14} color="#7A7582" />
                   </button>

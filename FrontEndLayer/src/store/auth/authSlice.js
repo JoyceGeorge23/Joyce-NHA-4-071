@@ -61,6 +61,12 @@ const authSlice = createSlice({
         state.loading = false;
         state.error = null;
       })
+      .addCase(logout.rejected, (state) => {
+        state.user = null;
+        state.isAuthenticated = false;
+        state.loading = false;
+        state.error = null;
+      })
       .addCase(getMe.pending, (state) => {
         state.loading = true;
       })

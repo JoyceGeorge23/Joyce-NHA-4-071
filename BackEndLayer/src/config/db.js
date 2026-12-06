@@ -9,31 +9,38 @@ try {
   // Ignore DNS config fallback
 }
 
+let cachedPromise = null;
+
 /**
- * Connects to the MongoDB database Atlas using Mongoose.
- * We separate this so our server.js doesn't get cluttered.
+ * Connects to MongoDB Atlas using Mongoose.
+ * Reuses the active/in-flight connection for Vercel serverless cold starts.
  */
 const connectDB = async () => {
-  try {
-    // We read the URI from the environment variables.
-    const mongoURI = process.env.MONGO_URI;
+  if (mongoose.connection.readyState === 1) {
+    return mongoose.connection;
+  }
 
-    // Safety check: If the .env file is missing the URI, crash early with a clear message.
+  try {
+    const mongoURI = process.env.MONGO_URI;
     if (!mongoURI) {
-      throw new Error("MONGO_URI is not defined in the .env file!");
+      throw new Error("MONGO_URI is not defined in environment variables!");
     }
 
-    // Options to handle Atlas deprecation warnings
-    const conn = await mongoose.connect(mongoURI, {
-      // These prevent common warning messages in the console when connecting to Atlas
-      serverSelectionTimeoutMS: 5000, // Timeout if Atlas doesn't respond in 5 seconds
-    });
+    if (!cachedPromise) {
+      cachedPromise = mongoose.connect(mongoURI, {
+        serverSelectionTimeoutMS: 15000,
+      });
+    }
 
+    const conn = await cachedPromise;
     console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
+    return conn;
   } catch (error) {
+    cachedPromise = null;
     console.error(`❌ Error connecting to MongoDB: ${error.message}`);
-    // if the database fails, the API is useless.
-    // We force the process to crash so we know immediately.
+    if (process.env.VERCEL) {
+      throw error;
+    }
     process.exit(1);
   }
 };

@@ -13,7 +13,14 @@ import {
 const ProfessorDashboard = () => {
   const dispatch = useDispatch();
   const navigate = useNavigate();
-  const { dashboard, loading, error } = useSelector((state) => state.professor);
+  const { dashboard, profile, loading, error } = useSelector((state) => state.professor);
+  const { user } = useSelector((state) => state.auth);
+  const displayName = profile?.name || user?.name || user?.fullName || user?.email || "Professor";
+  const todayLabel = new Date().toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+  });
 
   useEffect(() => {
     dispatch(fetchDashboardOverview());
@@ -52,7 +59,7 @@ const ProfessorDashboard = () => {
       <div className="flex flex-row justify-between items-start">
         <div className="flex flex-col">
           <h1 className="font-heading font-bold text-[32px] m-0 text-white leading-tight">Dashboard Overview</h1>
-          <p className="font-heading text-sm text-text-secondary mt-1">Welcome back, Dr. Morshed. Here is what's happening in your classes today.</p>
+          <p className="font-heading text-sm text-text-secondary mt-1">Welcome back, {displayName}. Here is what&apos;s happening in your classes today.</p>
         </div>
         
         <div className="flex gap-4">
@@ -125,7 +132,7 @@ const ProfessorDashboard = () => {
               <h3 className="font-heading font-bold text-base text-white m-0 flex items-center gap-2">
                 <Calendar size={16} className="text-primary" /> Today's Agenda
               </h3>
-              <span className="text-[10px] text-primary font-mono font-bold tracking-wider">Monday, Sep 18</span>
+              <span className="text-[10px] text-primary font-mono font-bold tracking-wider">{todayLabel}</span>
             </div>
             
             <div className="flex flex-col">

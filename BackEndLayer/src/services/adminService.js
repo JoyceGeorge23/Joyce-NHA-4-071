@@ -1,5 +1,7 @@
 const User = require("../models/User");
 const Student = require("../models/Student");
+const Professor = require("../models/Professor");
+const Advisor = require("../models/Advisor");
 const CourseOffering = require("../models/CourseOffering");
 const Complaint = require("../models/Complaint");
 const Semester = require("../models/Semester");
@@ -7,36 +9,87 @@ const Enrollment = require("../models/Enrollment");
 const Setting = require("../models/Setting");
 
 exports.getDashboard = async () => {
-  const [students, professors, advisors, admins, openComplaints] =
+  const [students, professors, advisors, admins, openComplaints, recentComplaints, enrollments] =
     await Promise.all([
       User.countDocuments({ role: "student" }),
       User.countDocuments({ role: "professor" }),
       User.countDocuments({ role: "advisor" }),
       User.countDocuments({ role: "admin" }),
       Complaint.countDocuments({ status: { $in: ["pending", "in_progress"] } }),
+      Complaint.find()
+        .populate({ path: "studentId", populate: { path: "userId", select: "name universityId" } })
+        .sort({ createdAt: -1 })
+        .limit(5),
+      Enrollment.find().populate({
+        path: "offeringId",
+        populate: { path: "semesterId", select: "name" },
+      }),
     ]);
+
+  const semCounts = {};
+  enrollments.forEach((e) => {
+    const name = e.offeringId?.semesterId?.name || "Current";
+    semCounts[name] = (semCounts[name] || 0) + 1;
+  });
+  const enrollmentTrends = Object.entries(semCounts).map(([month, count]) => ({
+    month,
+    name: month,
+    count,
+    students: count,
+  }));
+
+  const auditTrail = recentComplaints.map((c) => ({
+    id: c._id,
+    action: `Ticket: ${c.subject}`,
+    actor: c.studentId?.userId?.name || "Student",
+    status: c.status,
+    timestamp: c.createdAt,
+  }));
 
   return {
     totalUsers: students + professors + advisors + admins,
     usersByRole: { students, professors, advisors, admins },
     openComplaints,
+    enrollmentTrends,
+    auditTrail,
   };
 };
 
-exports.getUsers = async (page = 1, limit = 20, role) => {
+exports.getUsers = async (page = 1, limit = 100, role) => {
   const filter = {};
   if (role) filter.role = role;
 
   const skip = (page - 1) * limit;
 
-  const [users, total] = await Promise.all([
+  const [userDocs, total, stuProfiles, profProfiles, advProfiles] = await Promise.all([
     User.find(filter)
       .select("-password -refreshToken")
       .skip(skip)
       .limit(limit)
-      .sort({ createdAt: -1 }),
+      .sort({ createdAt: -1 })
+      .lean(),
     User.countDocuments(filter),
+    Student.find().populate("departmentId", "name code").lean(),
+    Professor.find().populate("departmentId", "name code").lean(),
+    Advisor.find().populate("departmentId", "name code").lean(),
   ]);
+
+  const deptByUser = new Map();
+  stuProfiles.forEach((p) => {
+    if (p.userId) deptByUser.set(String(p.userId), p.departmentId?.name || p.program || "General");
+  });
+  profProfiles.forEach((p) => {
+    if (p.userId) deptByUser.set(String(p.userId), p.departmentId?.name || "Faculty");
+  });
+  advProfiles.forEach((p) => {
+    if (p.userId) deptByUser.set(String(p.userId), p.departmentId?.name || "Advising");
+  });
+
+  const users = userDocs.map((u) => ({
+    ...u,
+    isActive: u.isActive !== false,
+    department: deptByUser.get(String(u._id)) || (u.role === "admin" ? "Administration" : "General"),
+  }));
 
   return {
     users,
@@ -59,12 +112,18 @@ exports.updateUser = async (userId, updateData) => {
   return user;
 };
 
-exports.getComplaints = async (page = 1, limit = 20) => {
+exports.getComplaints = async (page = 1, limit = 50) => {
   const skip = (page - 1) * limit;
 
   const [complaints, total] = await Promise.all([
     Complaint.find()
-      .populate("studentId", "userId")
+      .populate({
+        path: "studentId",
+        populate: [
+          { path: "userId", select: "name universityId email" },
+          { path: "departmentId", select: "name code" },
+        ],
+      })
       .skip(skip)
       .limit(limit)
       .sort({ createdAt: -1 }),

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useExam } from "../../hooks/useExam";
+import { useLanguage } from "../../i18n/LanguageContext";
 import PageHeader from "../../shared/components/PageHeader";
 import StatusBadge from "../../shared/components/StatusBadge";
 import LoadingSkeleton from "../../shared/components/LoadingSkeleton";
@@ -8,6 +9,7 @@ import { format, parseISO } from "date-fns";
 
 const ExamSchedulePage = () => {
   const { exams, loadExams, loading, error } = useExam();
+  const { t } = useLanguage();
   const [search, setSearch] = useState("");
 
   useEffect(() => { loadExams(); }, []);
@@ -22,7 +24,7 @@ const ExamSchedulePage = () => {
 
   return (
     <div className="flex flex-col gap-6 md:gap-8 max-w-[960px] mx-auto">
-      <PageHeader title="Exam Schedule" subtitle="View upcoming and past exams" />
+      <PageHeader title={t("exams.title")} subtitle={t("exams.subtitle")} />
 
       {error && (
         <div className="p-4 bg-danger/10 border border-danger rounded-lg text-danger font-heading text-sm">{error}</div>
@@ -32,7 +34,7 @@ const ExamSchedulePage = () => {
         <Search size={20} color="#7A7582" />
         <input
           type="text"
-          placeholder="Search exams..."
+          placeholder={t("exams.searchPlaceholder")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="flex-1 border-none outline-none font-heading text-sm sm:text-base text-text-primary bg-transparent"
@@ -42,7 +44,7 @@ const ExamSchedulePage = () => {
       <div className="flex flex-col gap-3 sm:gap-4">
         {filtered.length === 0 ? (
           <div className="p-8 text-center font-heading text-text-muted">
-            No exams found matching your search.
+            {t("exams.empty")}
           </div>
         ) : (
           filtered.map((exam) => (
@@ -63,7 +65,7 @@ const ExamSchedulePage = () => {
                 <div className="flex gap-3 sm:gap-4 flex-wrap">
                   <span className="flex items-center gap-1.5 font-heading text-xs sm:text-sm text-text-secondary">
                     <Calendar size={14} color="#4F378A" />
-                    {exam.date ? format(parseISO(exam.date), "MMM dd, yyyy") : "TBD"}
+                    {exam.date ? format(parseISO(exam.date), "MMM dd, yyyy") : t("exams.tbd")}
                   </span>
                   <span className="flex items-center gap-1.5 font-heading text-xs sm:text-sm text-text-secondary">
                     <Clock size={14} color="#4F378A" />
@@ -71,7 +73,7 @@ const ExamSchedulePage = () => {
                   </span>
                   <span className="flex items-center gap-1.5 font-heading text-xs sm:text-sm text-text-secondary">
                     <MapPin size={14} color="#4F378A" />
-                    {exam.room} (Seat {exam.seat})
+                    {exam.room} ({t("exams.seat", { seat: exam.seat })})
                   </span>
                 </div>
               </div>

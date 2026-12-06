@@ -2,7 +2,7 @@ import { fetchService } from './genericFetchService';
 import { GradeRequestSchema } from '../Schemas/RequestSchemas/gradeSchemas';
 import { AssignmentRequestSchema } from '../Schemas/RequestSchemas/assignmentSchemas';
 import { ProfessorProfileSchema } from '../Schemas/ResponseSchemas/professorResponseSchema';
-import { CourseOfferingsResponseSchema } from '../Schemas/ResponseSchemas/offeringResponseSchema';
+import { CourseOfferingsResponseSchema, CourseOfferingSchema } from '../Schemas/ResponseSchemas/offeringResponseSchema';
 import { ProfessorDashboardResponseSchema } from '../Schemas/ResponseSchemas/professorDashboardResponseSchema';
 import { NotificationResponseSchema } from '../Schemas/ResponseSchemas/notificationResponseSchema';
 import { ProfessorGradesResponseSchema } from '../Schemas/ResponseSchemas/professorGradesResponseSchema';
@@ -19,6 +19,12 @@ export const updateProfessorProfile = (data) =>
 
 export const getMyOfferings = () =>
   fetchService('/professors/offerings', { method: 'GET' }, CourseOfferingsResponseSchema);
+
+export const createProfessorOffering = (data) =>
+  fetchService('/professors/offerings', { method: 'POST', data }, CourseOfferingSchema);
+
+export const getSemestersList = () =>
+  fetchService('/semesters', { method: 'GET' });
 
 export const submitStudentGrade = (gradeData) => {
   const payload = GradeRequestSchema.parse(gradeData);
@@ -38,6 +44,12 @@ export const getProfessorDashboard = () =>
 
 export const getProfessorNotifications = () =>
   fetchService('/professors/notifications', { method: 'GET' }, NotificationResponseSchema);
+
+export const sendProfessorNotification = (data) =>
+  fetchService('/professors/notifications', { method: 'POST', data });
+
+export const deleteProfessorNotification = (notificationId) =>
+  fetchService(`/professors/notifications/${notificationId}`, { method: 'DELETE' });
 
 export const getProfessorGradesOverview = () =>
   fetchService('/professors/grades-overview', { method: 'GET' }, ProfessorGradesResponseSchema);

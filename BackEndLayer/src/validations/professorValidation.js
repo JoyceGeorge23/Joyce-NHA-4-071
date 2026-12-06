@@ -36,4 +36,20 @@ const updateProfileSchema = z.object({
   title: z.string().optional(),
 });
 
-module.exports = { gradeSchema, assignmentSchema, attendanceSchema, updateProfileSchema };
+const createOfferingSchema = z.object({
+  code: z.string().trim().min(2, "Course code is required").max(20),
+  name: z.string().trim().min(2, "Course title is required").max(150),
+  credits: z.coerce.number().int().min(1, "Credits must be 1–6").max(6, "Credits must be 1–6"),
+  semesterId: z.string().min(1, "Semester is required"),
+  schedule: z.string().trim().min(3, "Schedule slot is required").max(100),
+  classroom: z.string().trim().max(100).optional(),
+  capacity: z.coerce.number().int().min(1, "Capacity must be at least 1").max(500).optional(),
+});
+
+module.exports = {
+  gradeSchema,
+  assignmentSchema,
+  attendanceSchema,
+  updateProfileSchema,
+  createOfferingSchema,
+};

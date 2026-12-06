@@ -104,34 +104,179 @@ exports.getDashboard = async (studentUserId) => {
   );
   if (!student) throw new Error("Student profile not found");
   const currentSemester = await universityService.getCurrentSemester();
-  const [enrolledCoursesCount, pendingPaymentsCount, openComplaintsCount, enrollments] =
-    await Promise.all([
-      Enrollment.countDocuments({ studentId: student._id, status: "enrolled" }),
-      Payment.countDocuments({ studentId: student._id, status: "pending" }),
-      Complaint.countDocuments({
-        studentId: student._id,
-        status: { $in: ["pending", "in_progress"] },
+  const [
+    user,
+    enrolledCoursesCount,
+    pendingPaymentsCount,
+    openComplaintsCount,
+    enrollments,
+    completedEnrollments,
+  ] = await Promise.all([
+    User.findById(studentUserId).select("name"),
+    Enrollment.countDocuments({ studentId: student._id, status: "enrolled" }),
+    Payment.countDocuments({ studentId: student._id, status: "pending" }),
+    Complaint.countDocuments({
+      studentId: student._id,
+      status: { $in: ["pending", "in_progress"] },
+    }),
+    Enrollment.find({ studentId: student._id, status: "enrolled" }).populate(
+      "courseId",
+      "code name credits",
+    ),
+    Enrollment.find({
+      studentId: student._id,
+      status: "completed",
+      grade: { $ne: null },
+    })
+      .populate("courseId", "credits")
+      .populate({
+        path: "offeringId",
+        select: "semesterId",
+        populate: { path: "semesterId", select: "name startDate" },
       }),
-      Enrollment.find({ studentId: student._id, status: "enrolled" }).populate(
-        "courseId",
-        "code name credits",
-      ),
-    ]);
+  ]);
+
+  const offeringIds = enrollments.map((e) => e.offeringId).filter(Boolean);
+  const attendanceDocs = offeringIds.length
+    ? await Attendance.find({
+        offeringId: { $in: offeringIds },
+        "records.studentId": student._id,
+      })
+    : [];
+
+  const totalCreditsEarned = completedEnrollments.reduce(
+    (sum, e) => sum + (e.courseId?.credits || 0),
+    0,
+  );
+
+  const semTrendMap = {};
+  for (const e of completedEnrollments) {
+    const sem = e.offeringId?.semesterId;
+    const gp = GRADE_POINTS[e.grade];
+    const cr = e.courseId?.credits || 0;
+    if (!sem || gp === undefined || cr <= 0) continue;
+    const key = sem._id.toString();
+    if (!semTrendMap[key]) {
+      semTrendMap[key] = {
+        semester: sem.name,
+        startDate: sem.startDate ? new Date(sem.startDate).getTime() : 0,
+        points: 0,
+        credits: 0,
+        coursesCount: 0,
+      };
+    }
+    semTrendMap[key].points += gp * cr;
+    semTrendMap[key].credits += cr;
+    semTrendMap[key].coursesCount += 1;
+  }
+
+  let gpaTrend = Object.values(semTrendMap)
+    .sort((a, b) => a.startDate - b.startDate)
+    .map((s) => ({
+      semester: s.semester,
+      gpa: s.credits > 0 ? Math.round((s.points / s.credits) * 100) / 100 : 0,
+      credits: s.credits,
+      coursesCount: s.coursesCount,
+    }));
+
+  // Also check StudyPlan for any additional completed terms ahead of the first incomplete term
+  const studyPlanDoc = await StudyPlan.findOne({ studentId: student._id }).lean();
+  if (studyPlanDoc && Array.isArray(studyPlanDoc.years) && gpaTrend.length <= 1) {
+    const completedEnrollmentByCode = new Map();
+    for (const e of completedEnrollments) {
+      if (e.courseId?.code) completedEnrollmentByCode.set(e.courseId.code, e);
+    }
+    const enrolledCodes = new Set(
+      enrollments.map((e) => e.courseId?.code).filter(Boolean),
+    );
+
+    const planTerms = [];
+    let stopAtIncomplete = false;
+    for (const y of [...studyPlanDoc.years].sort((a, b) => a.year - b.year)) {
+      for (const s of y.semesters || []) {
+        if (stopAtIncomplete) break;
+        const courses = s.courses || [];
+        const hasEnrolled = courses.some((c) => enrolledCodes.has(c.code));
+        const allDone =
+          !hasEnrolled &&
+          courses.length > 0 &&
+          courses.every(
+            (c) => Boolean(c.completed) || completedEnrollmentByCode.has(c.code),
+          );
+        if (!allDone) {
+          stopAtIncomplete = true;
+          break;
+        }
+        let pts = 0;
+        let cr = 0;
+        for (const c of courses) {
+          const enr = completedEnrollmentByCode.get(c.code);
+          const cCredits = c.credits || enr?.courseId?.credits || 3;
+          if (enr && GRADE_POINTS[enr.grade] !== undefined) {
+            pts += GRADE_POINTS[enr.grade] * cCredits;
+            cr += cCredits;
+          }
+        }
+        const termCredits = courses.reduce((sum, c) => sum + (c.credits || 3), 0);
+        const termGpa =
+          cr > 0
+            ? Math.round((pts / cr) * 100) / 100
+            : student.GPA > 0
+              ? Math.round(student.GPA * 100) / 100
+              : null;
+        if (termGpa !== null) {
+          planTerms.push({
+            semester: `Y${y.year} ${s.name}`,
+            gpa: termGpa,
+            credits: termCredits,
+            coursesCount: courses.length,
+          });
+        }
+      }
+      if (stopAtIncomplete) break;
+    }
+
+    if (planTerms.length > gpaTrend.length) {
+      gpaTrend = planTerms;
+    }
+  }
+
   const currentCourses = enrollments.map((e) => ({
     code: e.courseId?.code,
     name: e.courseId?.name,
     credits: e.courseId?.credits,
     grade: e.grade || "N/A",
   }));
-  const courseProgress = enrollments.map((e) => ({
-    code: e.courseId?.code,
-    name: e.courseId?.name,
-    percent: e.grade ? 100 : 0,
-    grade: e.grade || "N/A",
-  }));
+
+  const courseProgress = enrollments.map((e) => {
+    const oid = e.offeringId?.toString();
+    let attended = 0;
+    let total = 0;
+    for (const a of attendanceDocs) {
+      if (a.offeringId?.toString() !== oid) continue;
+      const rec = a.records.find(
+        (r) => r.studentId.toString() === student._id.toString(),
+      );
+      if (rec) {
+        total++;
+        if (rec.status === "present") attended++;
+      }
+    }
+    const percent =
+      total > 0 ? Math.round((attended / total) * 100) : e.grade ? 100 : 0;
+    return {
+      code: e.courseId?.code,
+      name: e.courseId?.name,
+      percent,
+      grade: e.grade || "N/A",
+      creditsEarned: e.grade ? e.courseId?.credits || 0 : 0,
+    };
+  });
+
   const gpa = await computeGPA(student._id);
   return {
     student: {
+      name: user?.name || "Student",
       GPA: gpa,
       level: student.level,
       departmentName: student.departmentId?.name || "Unassigned",
@@ -142,8 +287,9 @@ exports.getDashboard = async (studentUserId) => {
     enrolledCourses: enrolledCoursesCount,
     pendingPayments: pendingPaymentsCount,
     openComplaints: openComplaintsCount,
+    totalCreditsEarned,
     currentCourses,
-    gpaTrend: [],
+    gpaTrend,
     courseProgress,
   };
 };
@@ -153,14 +299,14 @@ exports.getCourseCatalog = async () => {
   if (!currentSemester) throw new Error("No active semester");
   const offerings = await CourseOffering.find({ semesterId: currentSemester._id })
     .populate("courseId", "code name credits")
-    .populate("professorId", "name");
+    .populate({ path: "professorId", populate: { path: "userId", select: "name" } });
   return offerings.map((o) => ({
     _id: o.courseId?._id || o._id,
     offeringId: o._id,
     code: o.courseId?.code,
     name: o.courseId?.name,
     credits: o.courseId?.credits,
-    professor: o.professorId?.name || "TBA",
+    professor: o.professorId?.userId?.name || "TBA",
     schedule: o.schedule,
     classroom: o.classroom,
     capacity: o.capacity,
@@ -196,7 +342,7 @@ exports.getSchedule = async (studentUserId) => {
       path: "offeringId",
       select: "schedule classroom professorId semesterId",
       populate: [
-        { path: "professorId", select: "name" },
+        { path: "professorId", populate: { path: "userId", select: "name" } },
         { path: "semesterId", select: "_id" },
       ],
     });
@@ -213,7 +359,7 @@ exports.getSchedule = async (studentUserId) => {
         code: e.courseId?.code,
         name: e.courseId?.name,
         room: e.offeringId?.classroom,
-        professor: e.offeringId?.professorId?.name || "TBA",
+        professor: e.offeringId?.professorId?.userId?.name || "TBA",
       });
     }
   }
@@ -289,6 +435,21 @@ exports.createMyAdvisingSession = async (studentUserId, sessionData) => {
     notes: sessionData.notes || "",
     status: "pending",
   });
+
+  const Advisor = require("../models/Advisor");
+  const advisor = await Advisor.findById(student.advisorId).select("userId");
+  if (advisor?.userId) {
+    await Notification.create({
+      userId: advisor.userId,
+      type: "academic",
+      title: "New Advising Session Request",
+      message: sessionData.notes
+        ? `A student requested an advising session: ${sessionData.notes.slice(0, 120)}`
+        : "A student requested a new advising session.",
+      read: false,
+    });
+  }
+
   return session;
 };
 
@@ -433,32 +594,295 @@ exports.getTranscript = async (studentUserId) => {
   };
 };
 
+const DEFAULT_4YEAR_CURRICULUM = [
+  {
+    year: 1,
+    semesters: [
+      {
+        name: "Fall",
+        courses: [
+          { code: "CS101", name: "Introduction to Programming", credits: 3 },
+          { code: "CS102", name: "Data Structures", credits: 3 },
+          { code: "GEN101", name: "Calculus I", credits: 3 },
+          { code: "GEN102", name: "Discrete Mathematics", credits: 3 },
+        ],
+      },
+      {
+        name: "Spring",
+        courses: [
+          { code: "CS103", name: "Object-Oriented Programming", credits: 3 },
+          { code: "CS104", name: "Computer Organization", credits: 3 },
+          { code: "GEN103", name: "Linear Algebra", credits: 3 },
+          { code: "GEN201", name: "Technical Writing", credits: 3 },
+        ],
+      },
+    ],
+  },
+  {
+    year: 2,
+    semesters: [
+      {
+        name: "Fall",
+        courses: [
+          { code: "CS201", name: "Algorithms", credits: 3 },
+          { code: "CS202", name: "Operating Systems", credits: 3 },
+          { code: "IS201", name: "Database Systems", credits: 3 },
+          { code: "SE201", name: "Software Engineering Fundamentals", credits: 3 },
+        ],
+      },
+      {
+        name: "Spring",
+        courses: [
+          { code: "CS203", name: "Computer Networks", credits: 3 },
+          { code: "CS204", name: "Web Application Development", credits: 3 },
+          { code: "AI201", name: "Introduction to Artificial Intelligence", credits: 3 },
+          { code: "GEN202", name: "Probability & Statistics", credits: 3 },
+        ],
+      },
+    ],
+  },
+  {
+    year: 3,
+    semesters: [
+      {
+        name: "Fall",
+        courses: [
+          { code: "CS301", name: "Software Architecture", credits: 3 },
+          { code: "CS302", name: "Compiler Design", credits: 3 },
+          { code: "AI301", name: "Machine Learning", credits: 3 },
+          { code: "IT301", name: "Cybersecurity Fundamentals", credits: 3 },
+        ],
+      },
+      {
+        name: "Spring",
+        courses: [
+          { code: "CS303", name: "Distributed Systems", credits: 3 },
+          { code: "CS304", name: "Cloud Computing", credits: 3 },
+          { code: "SE302", name: "Software Testing & Quality Assurance", credits: 3 },
+          { code: "IS302", name: "Enterprise Information Systems", credits: 3 },
+        ],
+      },
+    ],
+  },
+  {
+    year: 4,
+    semesters: [
+      {
+        name: "Fall",
+        courses: [
+          { code: "CS401", name: "Graduation Project I", credits: 3 },
+          { code: "CS402", name: "Advanced Algorithms", credits: 3 },
+          { code: "AI401", name: "Deep Learning", credits: 3 },
+          { code: "IT401", name: "Network Security", credits: 3 },
+        ],
+      },
+      {
+        name: "Spring",
+        courses: [
+          { code: "CS403", name: "Graduation Project II", credits: 3 },
+          { code: "CS404", name: "High-Performance Computing", credits: 3 },
+          { code: "SE402", name: "DevOps & Release Engineering", credits: 3 },
+          { code: "GEN401", name: "Professional Ethics & Entrepreneurship", credits: 3 },
+        ],
+      },
+    ],
+  },
+];
+
 exports.getStudyPlan = async (studentUserId) => {
   const student = await getStudentDoc(studentUserId);
+  await student.populate("departmentId", "name code");
+
   let plan = await StudyPlan.findOne({ studentId: student._id });
   if (!plan) {
+    const deptName = student.departmentId?.name || student.program || "Computer Science";
     plan = await StudyPlan.create({
       studentId: student._id,
-      degreeName: "Bachelor of Science",
+      degreeName: `Bachelor of Science in ${deptName}`,
       totalRequired: 120,
-      years: [
-        {
-          year: 1,
-          semesters: [
-            {
-              name: "Fall",
-              courses: [],
-            },
-            {
-              name: "Spring",
-              courses: [],
-            },
-          ],
-        },
-      ],
+      years: DEFAULT_4YEAR_CURRICULUM.map((y) => ({
+        year: y.year,
+        semesters: y.semesters.map((s) => ({
+          name: s.name,
+          courses: s.courses.map((c) => ({ ...c, completed: y.year < (student.level || 1) })),
+        })),
+      })),
     });
   }
-  return plan;
+
+  const enrollments = await Enrollment.find({ studentId: student._id })
+    .populate("courseId", "code name credits");
+
+  const enrollmentByCode = new Map();
+  for (const e of enrollments) {
+    const code = e.courseId?.code;
+    if (!code) continue;
+    const prev = enrollmentByCode.get(code);
+    // Prefer completed with grade over enrolled
+    if (!prev || (e.status === "completed" && e.grade)) {
+      enrollmentByCode.set(code, e);
+    }
+  }
+
+  const gradePoints = {
+    A: 4.0, "A-": 3.7, "B+": 3.3, B: 3.0, "B-": 2.7,
+    "C+": 2.3, C: 2.0, "C-": 1.7, "D+": 1.3, D: 1.0, F: 0.0,
+  };
+
+  // Ensure all 4 years & 8 semesters have complete courses and enforce sequential progression
+  const planObj = plan.toObject();
+  const existingYearsMap = new Map((planObj.years || []).map((y) => [y.year, y]));
+  let needsSave = false;
+  let hasPriorIncompleteTerm = false;
+
+  const mergedYears = DEFAULT_4YEAR_CURRICULUM.map((defYear) => {
+    const existingYear = existingYearsMap.get(defYear.year);
+    const existingSemsMap = new Map(
+      (existingYear?.semesters || []).map((s) => [s.name.toLowerCase(), s]),
+    );
+
+    const semesters = defYear.semesters.map((defSem) => {
+      const existingSem = existingSemsMap.get(defSem.name.toLowerCase());
+      let courses = Array.isArray(existingSem?.courses) ? [...existingSem.courses] : [];
+
+      if (courses.length < 3) {
+        const existingCodes = new Set(courses.map((c) => c.code));
+        for (const dc of defSem.courses) {
+          if (!existingCodes.has(dc.code) && courses.length < 4) {
+            courses.push({
+              ...dc,
+              completed: !hasPriorIncompleteTerm && defYear.year < (student.level || 1),
+            });
+            existingCodes.add(dc.code);
+            needsSave = true;
+          }
+        }
+      }
+
+      const termLockedByPrior = hasPriorIncompleteTerm;
+
+      const enrichedCourses = courses.map((c) => {
+        const enr = enrollmentByCode.get(c.code);
+        if (termLockedByPrior) {
+          // Display-only progression guard: do not show subsequent terms as completed ahead of an unfinished term
+          const isCurrentlyEnrolled = enr && enr.status === "enrolled";
+          return {
+            code: c.code,
+            name: c.name,
+            credits: c.credits || enr?.courseId?.credits || 3,
+            completed: false,
+            status: isCurrentlyEnrolled ? "enrolled" : "locked",
+            grade: isCurrentlyEnrolled ? "In Progress" : null,
+          };
+        }
+
+        if (enr) {
+          const isCompleted = enr.status === "completed" && Boolean(enr.grade);
+          return {
+            code: c.code,
+            name: c.name,
+            credits: c.credits || enr.courseId?.credits || 3,
+            completed: isCompleted,
+            status: isCompleted ? "completed" : enr.status,
+            grade: isCompleted ? enr.grade : enr.status === "enrolled" ? "In Progress" : null,
+          };
+        }
+        return {
+          code: c.code,
+          name: c.name,
+          credits: c.credits || 3,
+          completed: Boolean(c.completed),
+          status: c.completed ? "completed" : "planned",
+          grade: c.completed ? "Completed" : null,
+        };
+      });
+
+      const totalCredits = enrichedCourses.reduce((s, c) => s + (c.credits || 0), 0);
+      const earnedCredits = enrichedCourses.reduce(
+        (s, c) => s + (c.completed ? c.credits || 0 : 0),
+        0,
+      );
+
+      let pts = 0;
+      let gradedCr = 0;
+      for (const c of enrichedCourses) {
+        if (c.completed && c.grade && gradePoints[c.grade] !== undefined && c.credits > 0) {
+          pts += gradePoints[c.grade] * c.credits;
+          gradedCr += c.credits;
+        }
+      }
+
+      const hasInProgress = enrichedCourses.some((c) => c.status === "enrolled");
+      const allCompleted =
+        !termLockedByPrior &&
+        enrichedCourses.length > 0 &&
+        enrichedCourses.every((c) => c.completed);
+
+      const termStatus = termLockedByPrior
+        ? hasInProgress
+          ? "in_progress"
+          : "locked"
+        : allCompleted
+          ? "completed"
+          : hasInProgress || earnedCredits > 0
+            ? "in_progress"
+            : "planned";
+
+      if (!allCompleted) {
+        hasPriorIncompleteTerm = true;
+      }
+
+      // Only finalized, fully completed terms receive a Term GPA
+      const termGpa =
+        termStatus === "completed"
+          ? gradedCr > 0
+            ? Math.round((pts / gradedCr) * 100) / 100
+            : student.GPA > 0
+              ? Math.round(student.GPA * 100) / 100
+              : null
+          : null;
+
+      return {
+        name: defSem.name,
+        totalCredits,
+        earnedCredits,
+        termGpa,
+        termStatus,
+        courses: enrichedCourses,
+      };
+    });
+
+    return {
+      year: defYear.year,
+      semesters,
+    };
+  });
+
+  if (needsSave) {
+    plan.years = mergedYears.map((y) => ({
+      year: y.year,
+      semesters: y.semesters.map((s) => ({
+        name: s.name,
+        courses: s.courses.map((c) => ({
+          code: c.code,
+          name: c.name,
+          credits: c.credits,
+          completed: c.completed,
+        })),
+      })),
+    }));
+    await plan.save();
+  }
+
+  return {
+    _id: plan._id,
+    studentId: student._id,
+    degreeName: plan.degreeName,
+    departmentName: student.departmentId?.name || student.program || "",
+    totalRequired: plan.totalRequired || 120,
+    cumulativeGpa: student.GPA || 0,
+    years: mergedYears,
+  };
 };
 
 exports.submitSemesterRegistration = async (studentUserId) => {
@@ -498,7 +922,7 @@ exports.getSemesterRegistrationInfo = async (studentUserId) => {
 
   const offerings = await CourseOffering.find({ semesterId: currentSemester._id })
     .populate("courseId", "code name credits")
-    .populate("professorId", "name");
+    .populate({ path: "professorId", populate: { path: "userId", select: "name" } });
 
   const enrollments = await Enrollment.find({ studentId: student._id })
     .populate("courseId", "code name credits")
@@ -536,7 +960,7 @@ exports.getSemesterRegistrationInfo = async (studentUserId) => {
       code: o.courseId?.code,
       name: o.courseId?.name,
       credits: o.courseId?.credits,
-      professor: o.professorId?.name || "TBA",
+      professor: o.professorId?.userId?.name || "TBA",
       schedule: o.schedule,
       classroom: o.classroom,
       capacity: o.capacity,

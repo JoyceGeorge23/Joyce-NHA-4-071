@@ -19,10 +19,11 @@ const DepartmentManagement = () => {
           _id: d._id,
           name: d.name || "Unknown",
           code: d.code || "",
-          badge: "GENERAL",
+          badge: d.code || "GENERAL",
           iconType: ["code", "gear", "palette", "briefcase"][idx % 4],
-          head: { status: "vacant", name: "Vacant", title: "", avatar: "", avatarColor: "" },
-          facultyCount: 0,
+          head: { status: "vacant", name: "Faculty Board", title: `${d.code || "DEPT"} Chair`, avatar: (d.code || "DP").slice(0, 2), avatarColor: "" },
+          facultyCount: d.facultyCount || 0,
+          studentCount: d.studentCount || 0,
         }));
         setLocalDepts(formatted);
       }
@@ -42,14 +43,19 @@ const DepartmentManagement = () => {
     setIsModalOpen(true);
   };
 
-  const handleSaveDept = (deptData) => {
+  const handleSaveDept = async (deptData) => {
     if (selectedDept) {
       setLocalDepts((prev) =>
         prev.map((d) => (d._id === selectedDept._id ? { ...d, ...deptData } : d))
       );
     } else {
+      const code = (deptData.code || deptData.name?.slice(0, 3) || "DEP").toUpperCase();
+      const created = await createDepartment({ name: deptData.name, code });
       const newDept = {
-        _id: `d_${Date.now()}`,
+        _id: created?.data?._id || `d_${Date.now()}`,
+        code,
+        facultyCount: 0,
+        studentCount: 0,
         ...deptData,
       };
       setLocalDepts((prev) => [...prev, newDept]);
@@ -139,7 +145,7 @@ const DepartmentManagement = () => {
               Total Depts
             </div>
             <div className="font-heading font-bold text-3xl text-[#ADC6FF] leading-tight mt-0.5">
-              {localDepts.length || 12}
+              {localDepts.length}
             </div>
           </div>
         </div>
@@ -154,7 +160,7 @@ const DepartmentManagement = () => {
               Faculty Count
             </div>
             <div className="font-heading font-bold text-3xl text-[#4CD7F6] leading-tight mt-0.5">
-              482
+              {localDepts.reduce((s, d) => s + (d.facultyCount || 0), 0)}
             </div>
           </div>
         </div>
@@ -169,7 +175,7 @@ const DepartmentManagement = () => {
               Students
             </div>
             <div className="font-heading font-bold text-3xl text-[#BCC7DE] leading-tight mt-0.5">
-              3,120
+              {localDepts.reduce((s, d) => s + (d.studentCount || 0), 0)}
             </div>
           </div>
         </div>
@@ -184,7 +190,7 @@ const DepartmentManagement = () => {
               Open Requests
             </div>
             <div className="font-heading font-bold text-3xl text-[#FFB4AB] leading-tight mt-0.5">
-              {localAllocations.length || 18}
+              {localAllocations.length}
             </div>
           </div>
         </div>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSettings } from "../../hooks/useSettings";
+import { useLanguage } from "../../i18n/LanguageContext";
 import { changePassword } from "../../services/authService";
 import PageHeader from "../../shared/components/PageHeader";
 import LoadingSkeleton from "../../shared/components/LoadingSkeleton";
@@ -15,6 +16,7 @@ const defaultSettings = { showGpa: true, preferredLanguage: "en" };
 
 const SettingsPage = () => {
   const { preferences, loadSettings, saveSettings, loading, saving, error } = useSettings();
+  const { t, setLanguage } = useLanguage();
   const [local, setLocal] = useState(null),
     [currentPassword, setCurrentPassword] = useState(""),
     [newPassword, setNewPassword] = useState(""),
@@ -42,6 +44,7 @@ const SettingsPage = () => {
   const changeLang = (val) => {
     const updated = { ...settings, preferredLanguage: val };
     setLocal(updated);
+    setLanguage(val);
     saveSettings(updated);
   };
 
@@ -49,21 +52,21 @@ const SettingsPage = () => {
     e.preventDefault();
     setPwStatus(null);
     if (newPassword !== confirmPassword) {
-      setPwStatus({ type: "error", msg: "New passwords do not match." });
+      setPwStatus({ type: "error", msg: t("settings.pwMismatch") });
       return;
     }
     if (newPassword.length < 6) {
-      setPwStatus({ type: "error", msg: "New password must be at least 6 characters." });
+      setPwStatus({ type: "error", msg: t("settings.pwTooShort") });
       return;
     }
     setPwSaving(true);
     const result = await changePassword({ currentPassword, newPassword, confirmPassword });
     setPwSaving(false);
     if (result.success) {
-      setPwStatus({ type: "success", msg: "Password changed successfully." });
+      setPwStatus({ type: "success", msg: t("settings.pwSuccess") });
       setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
     } else {
-      setPwStatus({ type: "error", msg: result.error || "Failed to change password." });
+      setPwStatus({ type: "error", msg: result.error || t("settings.pwFailed") });
     }
   };
 
@@ -71,21 +74,21 @@ const SettingsPage = () => {
 
   return (
     <div className="flex flex-col gap-6 md:gap-8 max-w-[960px] mx-auto">
-      <PageHeader title="Settings" subtitle="Manage your preferences" />
+      <PageHeader title={t("settings.title")} subtitle={t("settings.subtitle")} />
 
       {error && (
         <div className="p-4 bg-danger/10 border border-danger rounded-lg text-danger font-heading text-sm">{error}</div>
       )}
 
-      <Section icon={Eye} title="Display">
-        <ToggleRow label="Show GPA on Dashboard" desc="Display your GPA on the dashboard" on={settings.showGpa} onToggle={() => toggle("showGpa")} />
+      <Section icon={Eye} title={t("settings.display")}>
+        <ToggleRow label={t("settings.showGpaLabel")} desc={t("settings.showGpaDesc")} on={settings.showGpa} onToggle={() => toggle("showGpa")} />
       </Section>
 
-      <Section icon={Globe} title="Preferences">
+      <Section icon={Globe} title={t("settings.preferences")}>
         <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
           <div>
-            <p className="font-heading text-sm sm:text-base text-text-primary m-0">Preferred Language</p>
-            <p className="font-heading text-xs sm:text-sm text-text-muted m-0 mt-0.5">Choose your interface language</p>
+            <p className="font-heading text-sm sm:text-base text-text-primary m-0">{t("settings.preferredLanguage")}</p>
+            <p className="font-heading text-xs sm:text-sm text-text-muted m-0 mt-0.5">{t("settings.chooseLanguage")}</p>
           </div>
           <select
             value={settings.preferredLanguage || "en"}
@@ -97,11 +100,11 @@ const SettingsPage = () => {
         </div>
       </Section>
 
-      <Section icon={Lock} title="Security">
+      <Section icon={Lock} title={t("settings.security")}>
         <form onSubmit={handleChangePassword} className="flex flex-col gap-4">
-          <PasswordField label="Current Password" value={currentPassword} onChange={setCurrentPassword} show={showCurrent} toggleShow={() => setShowCurrent((p) => !p)} />
-          <PasswordField label="New Password" value={newPassword} onChange={setNewPassword} show={showNew} toggleShow={() => setShowNew((p) => !p)} />
-          <PasswordField label="Confirm New Password" value={confirmPassword} onChange={setConfirmPassword} show={showConfirm} toggleShow={() => setShowConfirm((p) => !p)} />
+          <PasswordField label={t("settings.currentPassword")} value={currentPassword} onChange={setCurrentPassword} show={showCurrent} toggleShow={() => setShowCurrent((p) => !p)} />
+          <PasswordField label={t("settings.newPassword")} value={newPassword} onChange={setNewPassword} show={showNew} toggleShow={() => setShowNew((p) => !p)} />
+          <PasswordField label={t("settings.confirmNewPassword")} value={confirmPassword} onChange={setConfirmPassword} show={showConfirm} toggleShow={() => setShowConfirm((p) => !p)} />
 
           {pwStatus && (
             <div className={`flex items-center gap-2 text-sm font-heading ${pwStatus.type === "success" ? "text-[#2E7D32]" : "text-danger"}`}>
@@ -112,7 +115,7 @@ const SettingsPage = () => {
 
           <button type="submit" disabled={pwSaving || !currentPassword || !newPassword || !confirmPassword}
             className="flex items-center gap-2 px-4 py-[9px] bg-primary text-white rounded-lg font-body text-sm sm:text-base cursor-pointer self-start disabled:opacity-50">
-            {pwSaving ? "Saving..." : "Change Password"}
+            {pwSaving ? t("common.saving") : t("settings.changePassword")}
           </button>
         </form>
       </Section>
@@ -139,7 +142,7 @@ const ToggleRow = ({ label, desc, on, onToggle }) => (
       className="w-11 h-6 rounded-full border-none cursor-pointer relative transition-all duration-200 shrink-0"
       style={{ background: on ? "#4F378A" : "#CBC4D2" }}>
       <div className="w-5 h-5 rounded-full bg-white absolute top-0.5 shadow-[0px_1px_3px_rgba(0,0,0,0.2)] transition-all duration-200"
-        style={{ left: on ? 22 : 2 }} />
+        style={{ insetInlineStart: on ? 22 : 2 }} />
     </button>
   </div>
 );

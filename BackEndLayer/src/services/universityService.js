@@ -2,10 +2,26 @@ const Department = require("../models/Department");
 const Semester = require("../models/Semester");
 const Course = require("../models/Course");
 const CourseOffering = require("../models/CourseOffering");
+const Professor = require("../models/Professor");
+const Student = require("../models/Student");
 
 // ===== DEPARTMENTS =====
 exports.createDepartment = async (data) => await Department.create(data);
-exports.getDepartments = async () => await Department.find().sort({ name: 1 });
+exports.getDepartments = async () => {
+  const [depts, profs, students] = await Promise.all([
+    Department.find().sort({ name: 1 }).lean(),
+    Professor.find().select("departmentId").lean(),
+    Student.find().select("departmentId").lean(),
+  ]);
+  return depts.map((d) => {
+    const did = String(d._id);
+    return {
+      ...d,
+      facultyCount: profs.filter((p) => String(p.departmentId) === did).length,
+      studentCount: students.filter((s) => String(s.departmentId) === did).length,
+    };
+  });
+};
 
 // ===== SEMESTERS =====
 exports.createSemester = async (data) => await Semester.create(data);

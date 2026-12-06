@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   User, Lock, Send, Paperclip, CheckCircle, AlertTriangle,
-  Clock, ShieldAlert, ChevronDown, Filter, Search, MessageSquare
+  Clock, ShieldAlert, ChevronDown, Filter, Search, MessageSquare, FileText, X
 } from "lucide-react";
 import { getAllComplaints, updateComplaintStatus } from "../../services/adminService";
 
@@ -12,6 +12,9 @@ const ComplaintManagement = () => {
   const [activeComposeTab, setActiveComposeTab] = useState("REPLY"); // REPLY, NOTE
   const [composeText, setComposeText] = useState("");
   const [agent, setAgent] = useState("Unassigned");
+  const [selectedAttachment, setSelectedAttachment] = useState(null);
+  const [statusFeedback, setStatusFeedback] = useState(null);
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     getAllComplaints().then((result) => {
@@ -28,11 +31,12 @@ const ComplaintManagement = () => {
           timeAgo: c.createdAt ? new Date(c.createdAt).toLocaleDateString() : "N/A",
           dateFormatted: c.createdAt ? new Date(c.createdAt).toLocaleDateString() : "N/A",
           student: {
-            name: typeof c.studentId === 'object' ? (c.studentId.userId?.name || "Student") : "Student",
+            name: typeof c.studentId === 'object' ? (c.studentId?.userId?.name || "Student") : "Student",
+            universityId: typeof c.studentId === 'object' ? (c.studentId?.userId?.universityId || "") : "",
             avatar: "",
-            major: "",
+            major: typeof c.studentId === 'object' ? (c.studentId?.departmentId?.name || "General") : "",
             previousTickets: [],
-            auditLog: [],
+            auditLog: [{ time: c.createdAt ? new Date(c.createdAt).toLocaleDateString() : "Recent", event: "Submitted via Student Portal" }],
           },
           messages: [{ id: 1, sender: "Student", time: c.createdAt ? new Date(c.createdAt).toLocaleDateString() : "", text: c.description, isStudent: true }],
           agent: "Unassigned",
@@ -49,15 +53,19 @@ const ComplaintManagement = () => {
     setComposeText("");
   };
 
-  const handleSend = () => {
-    if (!composeText.trim()) return;
+  const handleSend = async () => {
+    if (!composeText.trim() && !selectedAttachment) return;
 
     if (activeComposeTab === "REPLY") {
+      if (selectedTicket?._id) {
+        await updateComplaintStatus(selectedTicket._id, "in_progress");
+      }
       const newMessage = {
         id: Date.now(),
-        sender: "Dr. Aminul (Chief Admin)",
-        time: "Just now",
-        text: composeText,
+        sender: "Admin Support",
+        time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        text: composeText.trim() || "(Attachment shared)",
+        attachment: selectedAttachment,
         isStudent: false,
       };
       const updated = complaints.map((c) =>
@@ -72,22 +80,28 @@ const ComplaintManagement = () => {
         status: "IN-PROGRESS",
         statusBadge: "bg-[#03B5D3] text-[#00424E]",
       }));
+      setStatusFeedback("Reply sent and ticket status updated to In Progress.");
     } else {
       // Internal Note
       const newNote = {
-        author: "Dr. Aminul (Chief Admin)",
-        note: composeText,
+        author: "Admin Support",
+        note: composeText.trim(),
       };
       const updated = complaints.map((c) =>
         c._id === selectedTicket._id ? { ...c, internalNote: newNote } : c
       );
       setComplaints(updated);
       setSelectedTicket((prev) => ({ ...prev, internalNote: newNote }));
+      setStatusFeedback("Internal staff note added.");
     }
     setComposeText("");
+    setSelectedAttachment(null);
   };
 
-  const handleResolve = () => {
+  const handleResolve = async () => {
+    if (!selectedTicket?._id) return;
+    const res = await updateComplaintStatus(selectedTicket._id, "resolved");
+    if (!res?.success) return;
     const updated = complaints.map((c) =>
       c._id === selectedTicket._id
         ? { ...c, status: "RESOLVED", statusBadge: "bg-[#323537] text-[#C2C6D6]" }
@@ -330,6 +344,12 @@ const ComplaintManagement = () => {
                       <p className="text-sm text-[#C2C6D6] leading-relaxed m-0 whitespace-pre-wrap">
                         {msg.text}
                       </p>
+                      {msg.attachment?.name && (
+                        <div className="mt-2.5 inline-flex items-center gap-2 px-2.5 py-1 rounded bg-[#101415] border border-[#424754] text-xs text-[#4CD7F6]">
+                          <FileText size={13} />
+                          <span>{msg.attachment.name}</span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -382,6 +402,39 @@ const ComplaintManagement = () => {
                   </button>
                 </div>
 
+                {statusFeedback && (
+                  <div className="mb-3 px-3 py-2 rounded bg-[#03B5D3]/15 border border-[#4CD7F6]/40 text-[#4CD7F6] text-xs flex items-center justify-between">
+                    <span>{statusFeedback}</span>
+                    <button
+                      type="button"
+                      onClick={() => setStatusFeedback(null)}
+                      className="bg-transparent border-none text-current cursor-pointer p-0"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                )}
+
+                {selectedAttachment && (
+                  <div className="mb-3 px-3 py-2 rounded bg-[#101415] border border-[#4D8EFF]/40 text-xs flex items-center justify-between text-[#E0E3E5]">
+                    <span className="flex items-center gap-2 truncate">
+                      <FileText size={14} className="text-[#4CD7F6]" />
+                      <span className="truncate">{selectedAttachment.name}</span>
+                      <span className="text-[#C2C6D6] font-mono">
+                        ({(selectedAttachment.size / 1024).toFixed(1)} KB)
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      title="Remove attachment"
+                      onClick={() => setSelectedAttachment(null)}
+                      className="bg-transparent border-none text-[#C2C6D6] hover:text-[#FFB4AB] cursor-pointer p-0.5"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                )}
+
                 {/* Textarea Input Card */}
                 <div className="bg-[#101415] border border-[#424754] rounded-lg p-3.5 flex items-end gap-3 focus-within:border-[#4D8EFF] transition-colors">
                   <textarea
@@ -402,10 +455,26 @@ const ComplaintManagement = () => {
                   />
 
                   <div className="flex items-center gap-2 shrink-0">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) {
+                          setSelectedAttachment({
+                            name: file.name,
+                            size: file.size,
+                            mimeType: file.type || "application/octet-stream",
+                          });
+                        }
+                        e.target.value = "";
+                      }}
+                    />
                     <button
                       type="button"
                       title="Attach file or screenshot"
-                      onClick={() => alert("File attachment dialog opened...")}
+                      onClick={() => fileInputRef.current?.click()}
                       className="p-2 text-[#C2C6D6] hover:text-[#E0E3E5] hover:bg-[#1D2022] rounded transition-colors cursor-pointer border-none bg-transparent"
                     >
                       <Paperclip size={18} />
@@ -414,9 +483,9 @@ const ComplaintManagement = () => {
                       type="button"
                       title="Send Message"
                       onClick={handleSend}
-                      disabled={!composeText.trim()}
+                      disabled={!composeText.trim() && !selectedAttachment}
                       className={`p-2.5 rounded transition-all border-none cursor-pointer flex items-center justify-center shadow-md ${
-                        composeText.trim()
+                        composeText.trim() || selectedAttachment
                           ? activeComposeTab === "REPLY"
                             ? "bg-[#ADC6FF] hover:bg-[#8CAEFF] text-[#002E6A] active:scale-95"
                             : "bg-[#4CD7F6] hover:bg-[#72E1F8] text-[#003640] active:scale-95"
@@ -446,16 +515,19 @@ const ComplaintManagement = () => {
                   Student Profile
                 </div>
                 <div className="flex flex-col items-center text-center pb-6 border-b border-[#424754]/60">
-                  <img
-                    src={selectedTicket.student.avatar}
-                    alt={selectedTicket.student.name}
-                    className="w-20 h-20 rounded-lg object-cover border-2 border-[#4D8EFF] mb-3 shadow-md bg-[#1D2022]"
-                  />
+                  <div className="w-20 h-20 rounded-lg border-2 border-[#4D8EFF] mb-3 shadow-md bg-[#1D2022] flex items-center justify-center font-bold text-2xl text-[#ADC6FF]">
+                    {(selectedTicket.student.name || "ST")
+                      .split(" ")
+                      .map((p) => p[0])
+                      .join("")
+                      .slice(0, 2)
+                      .toUpperCase()}
+                  </div>
                   <div className="font-bold text-lg text-[#E0E3E5]">
                     {selectedTicket.student.name}
                   </div>
                   <div className="text-xs text-[#C2C6D6] mt-0.5">
-                    {selectedTicket.student.major}
+                    {selectedTicket.student.universityId ? `${selectedTicket.student.universityId} • ` : ""}{selectedTicket.student.major}
                   </div>
                 </div>
               </div>

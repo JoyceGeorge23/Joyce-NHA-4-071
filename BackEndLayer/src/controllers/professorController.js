@@ -18,6 +18,15 @@ exports.getMyOfferings = async (req, res) => {
   }
 };
 
+exports.createOffering = async (req, res) => {
+  try {
+    const offering = await professorService.createOffering(req.user.id, req.body);
+    res.status(201).json({ success: true, data: offering });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
 exports.getOfferingStudents = async (req, res) => {
   try {
     const students = await professorService.getOfferingStudents(
@@ -126,6 +135,24 @@ exports.getNotifications = async (req, res) => {
     res.status(200).json({ success: true, data: notifications });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+exports.sendNotification = async (req, res) => {
+  try {
+    const notification = await professorService.sendNotification(req.user.id, req.body);
+    res.status(201).json({ success: true, data: notification });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+exports.deleteNotification = async (req, res) => {
+  try {
+    await professorService.deleteNotification(req.user.id, req.params.notificationId);
+    res.status(200).json({ success: true, message: "Message deleted" });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
   }
 };
 

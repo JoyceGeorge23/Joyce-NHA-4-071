@@ -8,12 +8,14 @@ import {
 } from 'lucide-react';
 import { RegisterRequestSchema } from '../../Schemas/RequestSchemas/authSchemas';
 import { useAuth } from '../../hooks/useAuth';
+import { useLanguage } from '../../i18n/LanguageContext';
+import LanguageSwitcher from '../../shared/components/LanguageSwitcher';
 import { ROUTES } from '../../routes/RoutePaths';
 
 const ROLE_OPTIONS = [
-  { value: 'student', label: 'Student', icon: GraduationCap },
-  { value: 'professor', label: 'Professor', icon: Presentation },
-  { value: 'advisor', label: 'Advisor', icon: ClipboardList },
+  { value: 'student', icon: GraduationCap },
+  { value: 'professor', icon: Presentation },
+  { value: 'advisor', icon: ClipboardList },
 ];
 
 
@@ -27,6 +29,7 @@ const ROLE_DASHBOARD = {
 const RegisterPage = () => {
   const navigate = useNavigate();
   const { register: registerUser, loading, error, registrationSuccess, clearError, resetRegistrationSuccess } = useAuth();
+  const { t, isRtl } = useLanguage();
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
@@ -84,20 +87,18 @@ const RegisterPage = () => {
               Morshed
             </h1>
              <p className='opacity-50 text-white w-lg'>
-              The next-generation academic portal for high-
-              performance learning and collaborative
-              research management.
+              {t('auth.brandTagline')}
             </p>
           </div>
 
           <div className="relative z-10 space-y-2">
             <p className="font-['Hanken_Grotesk'] text-lg text-[#E0D2FF] max-w-[384px] leading-relaxed opacity-90">
-              Your all-in-one academic management platform
+              {t('auth.platformCaption')}
             </p>
             <div className="flex items-center gap-2">
               <Shield className='text-white' size={22} />
               <span className="font-['IBM_Plex_Sans'] font-semibold text-xs text-white/80 uppercase tracking-[1.2px]">
-                Private &amp; Secure
+                {t('auth.privateSecure')}
               </span>
             </div>
           </div>
@@ -105,19 +106,22 @@ const RegisterPage = () => {
 
         <div className="flex-1 px-16 py-[50.8px] overflow-y-auto">
           <div className="max-w-[422px]">
-            <div className="pb-6">
-              <h2 className="font-['Hanken_Grotesk'] font-semibold text-3xl text-[#1D1B20]">
-                Create Account
-              </h2>
-              <p className="font-['Hanken_Grotesk'] text-base text-[#494551] mt-2">
-                Sign up to get started.
-              </p>
+            <div className="flex items-start justify-between gap-3 pb-6">
+              <div>
+                <h2 className="font-['Hanken_Grotesk'] font-semibold text-3xl text-[#1D1B20]">
+                  {t('auth.createAccount')}
+                </h2>
+                <p className="font-['Hanken_Grotesk'] text-base text-[#494551] mt-2">
+                  {t('auth.signUpSubtitle')}
+                </p>
+              </div>
+              <LanguageSwitcher />
             </div>
 
             <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4 pb-4">
               <div className="space-y-[4.5px]">
                 <label className="font-['IBM_Plex_Sans'] font-semibold text-xs text-[#7A7582] uppercase tracking-[0.6px]">
-                  Select Your Role
+                  {t('auth.selectRole')}
                 </label>
                 <div className="flex gap-[8px]">
                   {ROLE_OPTIONS.map((role) => {
@@ -143,7 +147,7 @@ const RegisterPage = () => {
                             isSelected ? 'text-[#4F378A]' : 'text-[#494551]'
                           }`}
                         >
-                          {role.label}
+                          {t(`auth.roles.${role.value}`)}
                         </span>
                       </button>
                     );
@@ -156,15 +160,15 @@ const RegisterPage = () => {
 
               <div className="space-y-[4.5px]">
                 <label className="font-['IBM_Plex_Sans'] font-semibold text-xs text-[#7A7582] uppercase tracking-[0.6px]">
-                  Full Name
+                  {t('auth.fullName')}
                 </label>
                 <div className="relative">
-                  <User size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#7A7582]" />
+                  <User size={20} className="absolute start-4 top-1/2 -translate-y-1/2 text-[#7A7582]" />
                   <input
                     {...register('name')}
                     type="text"
-                    placeholder="e.g. John Doe"
-                    className="w-full h-[50px] pl-12 pr-4 border border-[#CBC4D2] rounded-lg font-['Hanken_Grotesk'] text-base text-[#1D1B20] placeholder:text-[#CBC4D2] focus:outline-none focus:border-[#4F378A] transition-colors"
+                    placeholder={t('auth.fullNamePlaceholder')}
+                    className="w-full h-[50px] ps-12 pe-4 border border-[#CBC4D2] rounded-lg font-['Hanken_Grotesk'] text-base text-[#1D1B20] placeholder:text-[#CBC4D2] focus:outline-none focus:border-[#4F378A] transition-colors"
                   />
                 </div>
                 {errors.name && (
@@ -174,15 +178,15 @@ const RegisterPage = () => {
 
               <div className="space-y-[4.5px]">
                 <label className="font-['IBM_Plex_Sans'] font-semibold text-xs text-[#7A7582] uppercase tracking-[0.6px]">
-                  Email Address
+                  {t('auth.emailAddress')}
                 </label>
                 <div className="relative">
-                  <Mail size={20} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#7A7582]" />
+                  <Mail size={20} className="absolute start-4 top-1/2 -translate-y-1/2 text-[#7A7582]" />
                   <input
                     {...register('email')}
                     type="email"
-                    placeholder="e.g. j.doe@university.edu"
-                    className="w-full h-[50px] pl-12 pr-4 border border-[#CBC4D2] rounded-lg font-['Hanken_Grotesk'] text-base text-[#1D1B20] placeholder:text-[#CBC4D2] focus:outline-none focus:border-[#4F378A] transition-colors"
+                    placeholder={t('auth.emailPlaceholder')}
+                    className="w-full h-[50px] ps-12 pe-4 border border-[#CBC4D2] rounded-lg font-['Hanken_Grotesk'] text-base text-[#1D1B20] placeholder:text-[#CBC4D2] focus:outline-none focus:border-[#4F378A] transition-colors"
                   />
                 </div>
                 {errors.email && (
@@ -192,14 +196,14 @@ const RegisterPage = () => {
 
               <div className="space-y-[4.5px]">
                 <label className="font-['IBM_Plex_Sans'] font-semibold text-xs text-[#7A7582] uppercase tracking-[0.6px]">
-                  University ID
+                  {t('auth.universityId')}
                 </label>
                 <div className="relative">
                   <input
                     {...register('universityId')}
                     type="text"
-                    placeholder="e.g. 20210001"
-                    className="w-full h-[50px] pl-4 pr-4 border border-[#CBC4D2] rounded-lg font-['Hanken_Grotesk'] text-base text-[#1D1B20] placeholder:text-[#CBC4D2] focus:outline-none focus:border-[#4F378A] transition-colors"
+                    placeholder={t('auth.universityIdPlaceholder')}
+                    className="w-full h-[50px] px-4 border border-[#CBC4D2] rounded-lg font-['Hanken_Grotesk'] text-base text-[#1D1B20] placeholder:text-[#CBC4D2] focus:outline-none focus:border-[#4F378A] transition-colors"
                   />
                 </div>
                 {errors.universityId && (
@@ -209,20 +213,20 @@ const RegisterPage = () => {
 
               <div className="space-y-[4px]">
                 <label className="font-['IBM_Plex_Sans'] font-semibold text-xs text-[#7A7582] uppercase tracking-[0.6px]">
-                  Password
+                  {t('auth.password')}
                 </label>
                 <div className="relative">
-                  <Lock size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#7A7582]" />
+                  <Lock size={16} className="absolute start-4 top-1/2 -translate-y-1/2 text-[#7A7582]" />
                   <input
                     {...register('password')}
                     type={showPassword ? 'text' : 'password'}
-                    placeholder="Min. 6 characters"
-                    className="w-full h-[50px] pl-12 pr-12 border border-[#CBC4D2] rounded-lg font-['Hanken_Grotesk'] text-base text-[#1D1B20] placeholder:text-[#CBC4D2] focus:outline-none focus:border-[#4F378A] transition-colors"
+                    placeholder={t('auth.passwordPlaceholder')}
+                    className="w-full h-[50px] ps-12 pe-12 border border-[#CBC4D2] rounded-lg font-['Hanken_Grotesk'] text-base text-[#1D1B20] placeholder:text-[#CBC4D2] focus:outline-none focus:border-[#4F378A] transition-colors"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-[#7A7582]"
+                    className="absolute end-4 top-1/2 -translate-y-1/2 text-[#7A7582]"
                     tabIndex={-1}
                   >
                     {showPassword ? <EyeOff size={22} /> : <Eye size={22} />}
@@ -235,20 +239,20 @@ const RegisterPage = () => {
 
               <div className="space-y-[4px]">
                 <label className="font-['IBM_Plex_Sans'] font-semibold text-xs text-[#7A7582] uppercase tracking-[0.6px]">
-                  Confirm Password
+                  {t('auth.confirmPassword')}
                 </label>
                 <div className="relative">
-                  <Lock size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#7A7582]" />
+                  <Lock size={16} className="absolute start-4 top-1/2 -translate-y-1/2 text-[#7A7582]" />
                   <input
                     {...register('confirmPassword')}
                     type={showConfirmPassword ? 'text' : 'password'}
-                    placeholder="Re-enter your password"
-                    className="w-full h-[50px] pl-12 pr-12 border border-[#CBC4D2] rounded-lg font-['Hanken_Grotesk'] text-base text-[#1D1B20] placeholder:text-[#CBC4D2] focus:outline-none focus:border-[#4F378A] transition-colors"
+                    placeholder={t('auth.confirmPasswordPlaceholder')}
+                    className="w-full h-[50px] ps-12 pe-12 border border-[#CBC4D2] rounded-lg font-['Hanken_Grotesk'] text-base text-[#1D1B20] placeholder:text-[#CBC4D2] focus:outline-none focus:border-[#4F378A] transition-colors"
                   />
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 text-[#7A7582]"
+                    className="absolute end-4 top-1/2 -translate-y-1/2 text-[#7A7582]"
                     tabIndex={-1}
                   >
                     {showConfirmPassword ? <EyeOff size={22} /> : <Eye size={22} />}
@@ -261,7 +265,7 @@ const RegisterPage = () => {
 
               {error && (
                 <div className="bg-red-50 border border-red-200 text-red-700 text-sm rounded-lg px-4 py-3">
-                  {typeof error === 'string' ? error : error.message || 'Registration failed'}
+                  {typeof error === 'string' ? error : error.message || t('auth.registrationFailed')}
                 </div>
               )}
 
@@ -274,8 +278,8 @@ const RegisterPage = () => {
                   <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                 ) : (
                   <>
-                    Create Account
-                    <ArrowRight size={13.33} className="text-white" />
+                    {t('auth.createAccount')}
+                    <ArrowRight size={13.33} className={`text-white ${isRtl ? 'rotate-180' : ''}`} />
                   </>
                 )}
               </button>
@@ -283,9 +287,9 @@ const RegisterPage = () => {
 
             <div className="pt-8 border-t border-[#E6E0E9]">
               <p className="text-center font-['Hanken_Grotesk'] text-sm text-[#494551]">
-                Already have an account?{' '}
+                {t('auth.alreadyHaveAccount')}{' '}
                 <Link to={ROUTES.LOGIN} className="text-[#4F378A] font-bold hover:underline">
-                  Sign In
+                  {t('auth.signIn')}
                 </Link>
               </p>
             </div>

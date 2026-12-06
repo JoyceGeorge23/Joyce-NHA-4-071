@@ -73,10 +73,17 @@ export const getDepartments = () =>
   fetchService('/departments', { method: 'GET' }, DepartmentsResponseSchema);
 
 export const createDepartment = (data) =>
-  fetchService('/admin/departments', { method: 'POST', data });
+  fetchService('/departments', { method: 'POST', data });
 
 export const updateDepartment = (departmentId, data) =>
   fetchService(`/admin/departments/${departmentId}`, { method: 'PATCH', data });
+
+// --- Courses Management ---
+export const getAdminCourses = () =>
+  fetchService('/courses/available', { method: 'GET' });
+
+export const createAdminCourse = (data) =>
+  fetchService('/admin/courses', { method: 'POST', data });
 
 // --- Registration Control & Overrides ---
 export const getRegistrationOverrides = () =>

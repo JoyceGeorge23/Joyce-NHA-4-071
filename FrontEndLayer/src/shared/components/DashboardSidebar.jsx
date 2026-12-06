@@ -1,17 +1,12 @@
 import { NavLink, useLocation } from "react-router-dom";
 import { useAuth } from "../../hooks/useAuth";
+import { useLanguage } from "../../i18n/LanguageContext";
 import { roleNavConfig } from "../config/roleNavConfig";
 import { LogOut, X } from "lucide-react";
 
-const roleSubtitles = {
-  admin: "Admin Portal",
-  student: "Student Portal",
-  professor: "Faculty Portal",
-  advisor: "Advisor Portal",
-};
-
 const DashboardSidebar = ({ mobileOpen, onClose }) => {
   const { user, logout } = useAuth();
+  const { t, isRtl } = useLanguage();
   const location = useLocation();
   const role = user?.role || "student";
   const navLinks = roleNavConfig[role] || roleNavConfig.student;
@@ -30,8 +25,10 @@ const DashboardSidebar = ({ mobileOpen, onClose }) => {
       )}
 
       <aside
-        className={`box-border flex flex-col justify-between items-start py-4 w-[240px] h-screen overflow-y-auto bg-sidebar-bg border-r border-border fixed top-0 left-0 z-30 transition-transform duration-300 ease-in-out ${
-          mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+        className={`box-border flex flex-col justify-between items-start py-4 w-[240px] h-screen overflow-y-auto bg-sidebar-bg ${
+          isRtl ? "right-0 border-l" : "left-0 border-r"
+        } border-border fixed top-0 z-30 transition-transform duration-300 ease-in-out ${
+          mobileOpen ? "translate-x-0" : `${isRtl ? "translate-x-full" : "-translate-x-full"} lg:translate-x-0`
         }`}
       >
         {/* Brand + Subtitle + Mobile Close */}
@@ -56,7 +53,7 @@ const DashboardSidebar = ({ mobileOpen, onClose }) => {
               className="font-heading font-bold text-[11px] leading-4 text-sidebar-text opacity-70 uppercase tracking-widest mt-1"
               style={{ letterSpacing: "1px" }}
             >
-              {roleSubtitles[role] || "Portal"}
+              {t(`nav.role.${role}`) || "Portal"}
             </span>
           </div>
 
@@ -71,15 +68,15 @@ const DashboardSidebar = ({ mobileOpen, onClose }) => {
                   to={link.to}
                   end
                   onClick={onClose}
-                  className={`box-border flex flex-row items-center px-6 py-3 gap-3 w-full no-underline font-heading font-bold text-[13px] leading-4 transition-all duration-150 ease-in-out border-l-[3px] ${
+                  className={`box-border flex flex-row items-center px-6 py-3 gap-3 w-full no-underline font-heading font-bold text-[13px] leading-4 transition-all duration-150 ease-in-out border-s-[3px] ${
                     active
-                      ? "bg-[rgba(255,255,255,0.03)] border-l-sidebar-active text-white"
-                      : "border-l-transparent text-sidebar-text hover:text-white hover:bg-[rgba(255,255,255,0.02)]"
+                      ? "bg-[rgba(255,255,255,0.03)] border-s-sidebar-active text-white"
+                      : "border-s-transparent text-sidebar-text hover:text-white hover:bg-[rgba(255,255,255,0.02)]"
                   }`}
                   style={{ letterSpacing: "0.55px" }}
                 >
                   <Icon size={18} className={active ? "text-sidebar-active" : "text-sidebar-text"} />
-                  <span>{link.label}</span>
+                  <span>{t(`nav.items.${link.label}`) || link.label}</span>
                 </NavLink>
               );
             })}
@@ -111,7 +108,7 @@ const DashboardSidebar = ({ mobileOpen, onClose }) => {
                 className="flex flex-row items-center px-3 py-2 gap-3 w-full bg-transparent border-none cursor-pointer font-heading font-semibold text-[13px] leading-4 text-sidebar-text hover:text-white transition-colors mb-6"
               >
                 <LogOut size={18} />
-                <span>Logout</span>
+                <span>{t("common.logout")}</span>
               </button>
             </div>
           ) : (
@@ -121,7 +118,7 @@ const DashboardSidebar = ({ mobileOpen, onClose }) => {
                 className="flex flex-row items-center px-3 py-2 gap-3 w-full bg-transparent border-none cursor-pointer font-heading font-semibold text-[13px] leading-4 text-sidebar-text hover:text-white transition-colors mb-6"
               >
                 <LogOut size={18} />
-                <span>Logout</span>
+                <span>{t("common.logout")}</span>
               </button>
             </div>
           )}

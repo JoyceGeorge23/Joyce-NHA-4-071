@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { usePayment } from "../../hooks/usePayment";
 import { useSemester } from "../../hooks/useSemester";
+import { useLanguage } from "../../i18n/LanguageContext";
 import PageHeader from "../../shared/components/PageHeader";
 import StatusBadge from "../../shared/components/StatusBadge";
 import KPICard from "../../shared/components/KPICard";
@@ -8,17 +9,12 @@ import LoadingSkeleton from "../../shared/components/LoadingSkeleton";
 import { CreditCard, Check, ArrowLeft, AlertTriangle } from "lucide-react";
 import { format } from "date-fns";
 
-const PAYMENT_METHODS = [
-  { value: "credit_card", label: "Credit Card" },
-  { value: "debit_card", label: "Debit Card" },
-  { value: "bank_transfer", label: "Bank Transfer" },
-  { value: "online", label: "Online Payment" },
-  { value: "cash", label: "Cash" },
-];
+const PAYMENT_METHOD_VALUES = ["credit_card", "debit_card", "bank_transfer", "online", "cash"];
 
 const PaymentPage = () => {
   const { payments, summary, lastPaymentResult, loadPayments, loadSummary, pay, clearResult, loading, error } = usePayment();
   const { currentSemester, loadCurrentSemester } = useSemester();
+  const { t } = useLanguage();
   const [showPayForm, setShowPayForm] = useState(false);
   const [selectedPayment, setSelectedPayment] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState("credit_card");
@@ -69,7 +65,7 @@ const PaymentPage = () => {
 
   return (
     <div className="flex flex-col gap-6 md:gap-8 max-w-[960px] mx-auto">
-      <PageHeader title="Payments" subtitle="Manage your tuition and fee payments" />
+      <PageHeader title={t("payments.title")} subtitle={t("payments.subtitle")} />
 
       {error && (
         <div className="flex items-start gap-3 p-4 bg-danger/10 border border-danger/30 rounded-lg">
@@ -79,30 +75,30 @@ const PaymentPage = () => {
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-        <KPICard label="OUTSTANDING BALANCE" borderColor="#765B00">
+        <KPICard label={t("payments.outstandingBalance")} borderColor="#765B00">
           <span className="font-heading font-semibold text-2xl sm:text-[36px] leading-tight sm:leading-[36px] text-text-primary">
             ${(summary?.totalDue || 0).toFixed(2)}
           </span>
           {summary?.nextDueDate && (
             <span className="font-heading text-xs text-text-secondary mt-1">
-              Due by {format(new Date(summary.nextDueDate), "MMM dd, yyyy")}
+              {t("payments.dueBy", { date: format(new Date(summary.nextDueDate), "MMM dd, yyyy") })}
             </span>
           )}
         </KPICard>
-        <KPICard label="TOTAL PAID" borderColor="#4F378A">
+        <KPICard label={t("payments.totalPaid")} borderColor="#4F378A">
           <span className="font-heading font-semibold text-2xl sm:text-[36px] leading-tight sm:leading-[36px] text-primary">
             ${(summary?.totalPaid || 0).toFixed(2)}
           </span>
           <span className="font-heading text-xs text-text-secondary mt-1">
-            {summary?.paymentCount || 0} transaction{summary?.paymentCount !== 1 ? "s" : ""}
+            {t("payments.transactions", { count: summary?.paymentCount || 0 })}
           </span>
         </KPICard>
-        <KPICard label="SEMESTER FEE" borderColor="#63597C">
+        <KPICard label={t("payments.semesterFee")} borderColor="#63597C">
           <span className="font-heading font-semibold text-2xl sm:text-[36px] leading-tight sm:leading-[36px] text-text-primary">
             ${(summary?.semesterFee || 5000).toFixed(2)}
           </span>
           <span className="font-heading text-xs text-text-secondary mt-1">
-            {currentSemester?.name || "Current semester"}
+            {currentSemester?.name || t("payments.currentSemester")}
           </span>
         </KPICard>
       </div>
@@ -114,39 +110,41 @@ const PaymentPage = () => {
               <Check size={32} color="#4F378A" />
             </div>
             <h3 className="font-heading font-semibold text-xl m-0 text-text-primary">
-              Payment Successful
+              {t("payments.paymentSuccessful")}
             </h3>
             <div className="flex flex-col gap-2 w-full max-w-sm">
               <div className="flex justify-between py-2 border-b border-bg-light">
-                <span className="font-heading text-sm text-text-secondary">Transaction ID</span>
+                <span className="font-heading text-sm text-text-secondary">{t("payments.transactionId")}</span>
                 <span className="font-heading text-sm font-semibold text-primary">{lastPaymentResult.transactionId}</span>
               </div>
               <div className="flex justify-between py-2 border-b border-bg-light">
-                <span className="font-heading text-sm text-text-secondary">Semester</span>
+                <span className="font-heading text-sm text-text-secondary">{t("common.semester")}</span>
                 <span className="font-heading text-sm font-semibold text-text-primary">
                   {lastPaymentResult.payment?.semesterName || "-"}
                 </span>
               </div>
               <div className="flex justify-between py-2 border-b border-bg-light">
-                <span className="font-heading text-sm text-text-secondary">Description</span>
+                <span className="font-heading text-sm text-text-secondary">{t("payments.description")}</span>
                 <span className="font-heading text-sm font-semibold text-text-primary">
-                  {lastPaymentResult.payment?.description || "Tuition Fee"}
+                  {lastPaymentResult.payment?.description || t("payments.tuitionFee")}
                 </span>
               </div>
               <div className="flex justify-between py-2 border-b border-bg-light">
-                <span className="font-heading text-sm text-text-secondary">Amount Paid</span>
+                <span className="font-heading text-sm text-text-secondary">{t("payments.amountPaid")}</span>
                 <span className="font-heading text-sm font-semibold text-text-primary">
                   ${lastPaymentResult.payment?.amount?.toFixed(2) || "0.00"}
                 </span>
               </div>
               <div className="flex justify-between py-2 border-b border-bg-light">
-                <span className="font-heading text-sm text-text-secondary">Payment Method</span>
+                <span className="font-heading text-sm text-text-secondary">{t("payments.paymentMethod")}</span>
                 <span className="font-heading text-sm font-semibold text-text-primary capitalize">
-                  {(lastPaymentResult.payment?.paymentMethod || "-").replace(/_/g, " ")}
+                  {lastPaymentResult.payment?.paymentMethod
+                    ? t(`payments.methods.${lastPaymentResult.payment.paymentMethod}`)
+                    : "-"}
                 </span>
               </div>
               <div className="flex justify-between py-2 border-b border-bg-light">
-                <span className="font-heading text-sm text-text-secondary">Status</span>
+                <span className="font-heading text-sm text-text-secondary">{t("common.status")}</span>
                 <StatusBadge status={lastPaymentResult.payment?.status || "paid"} />
               </div>
             </div>
@@ -155,7 +153,7 @@ const PaymentPage = () => {
               onClick={handleBackToForm}
               className="flex items-center gap-2 px-4 py-2 bg-primary text-white border-none rounded-lg font-body text-sm cursor-pointer"
             >
-              <ArrowLeft size={16} /> Back to Payments
+              <ArrowLeft size={16} /> {t("payments.backToPayments")}
             </button>
           </div>
         </div>
@@ -164,21 +162,21 @@ const PaymentPage = () => {
       {step === "form" && showPayForm && selectedPayment && (
         <div className="bg-white border border-primary rounded-xl p-4 sm:p-6 shadow-sm">
           <h4 className="font-heading font-semibold text-sm sm:text-base m-0 mb-4 text-text-primary">
-            Pay {selectedPayment.description || "Tuition Fee"}
+            {t("payments.payTitle", { description: selectedPayment.description || t("payments.tuitionFee") })}
           </h4>
 
           <div className="flex flex-col gap-3 mb-4">
             <div className="flex justify-between py-2 border-b border-bg-light">
-              <span className="font-heading text-sm text-text-secondary">Semester</span>
+              <span className="font-heading text-sm text-text-secondary">{t("common.semester")}</span>
               <span className="font-heading text-sm font-semibold text-text-primary">{selectedPayment.semesterName}</span>
             </div>
             <div className="flex justify-between py-2 border-b border-bg-light">
-              <span className="font-heading text-sm text-text-secondary">Amount Due</span>
+              <span className="font-heading text-sm text-text-secondary">{t("payments.amountDue")}</span>
               <span className="font-heading text-sm font-semibold text-danger">${selectedPayment.amount.toFixed(2)}</span>
             </div>
             {selectedPayment.dueDate && (
               <div className="flex justify-between py-2 border-b border-bg-light">
-                <span className="font-heading text-sm text-text-secondary">Due Date</span>
+                <span className="font-heading text-sm text-text-secondary">{t("payments.dueDate")}</span>
                 <span className="font-heading text-sm font-semibold text-text-primary">
                   {format(new Date(selectedPayment.dueDate), "MMM dd, yyyy")}
                 </span>
@@ -188,20 +186,20 @@ const PaymentPage = () => {
 
           <div className="mb-4">
             <label className="font-heading text-xs text-text-secondary uppercase tracking-wider block mb-2">
-              Payment Method
+              {t("payments.paymentMethod")}
             </label>
             <div className="flex flex-wrap gap-2">
-              {PAYMENT_METHODS.map((m) => (
+              {PAYMENT_METHOD_VALUES.map((val) => (
                 <button
-                  key={m.value}
-                  onClick={() => setPaymentMethod(m.value)}
+                  key={val}
+                  onClick={() => setPaymentMethod(val)}
                   className={`px-3 py-2 rounded-lg font-heading text-xs sm:text-sm border cursor-pointer transition-colors ${
-                    paymentMethod === m.value
+                    paymentMethod === val
                       ? "bg-primary text-white border-primary"
                       : "bg-white text-text-secondary border-border-color hover:border-primary"
                   }`}
                 >
-                  {m.label}
+                  {t(`payments.methods.${val}`)}
                 </button>
               ))}
             </div>
@@ -216,7 +214,7 @@ const PaymentPage = () => {
               onClick={() => { setShowPayForm(false); setSelectedPayment(null); }}
               className="px-4 py-2 border border-text-muted rounded-lg bg-transparent text-text-secondary font-body text-sm cursor-pointer"
             >
-              Cancel
+              {t("common.cancel")}
             </button>
             <button
               onClick={handlePay}
@@ -226,7 +224,7 @@ const PaymentPage = () => {
               }`}
             >
               <CreditCard size={16} />
-              {loading ? "Processing..." : `Pay $${selectedPayment.amount.toFixed(2)}`}
+              {loading ? t("payments.processing") : t("payments.payAmount", { amount: selectedPayment.amount.toFixed(2) })}
             </button>
           </div>
         </div>
@@ -235,7 +233,7 @@ const PaymentPage = () => {
       {pendingPayments.length > 0 && step === "form" && !showPayForm && (
         <div>
           <h3 className="font-heading font-semibold text-lg sm:text-xl m-0 mb-4 text-text-primary">
-            Pending Payments
+            {t("payments.pendingPayments")}
           </h3>
           <div className="flex flex-col gap-3">
             {pendingPayments.map((p) => (
@@ -244,16 +242,16 @@ const PaymentPage = () => {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
                       <span className="font-heading font-semibold text-sm sm:text-base text-text-primary">
-                        {p.semesterName || "Semester"}
+                        {p.semesterName || t("common.semester")}
                       </span>
                       <StatusBadge status={p.status} />
                     </div>
                     <p className="font-heading text-xs sm:text-sm text-text-secondary m-0">
-                      {p.description || "Tuition Fee"}
+                      {p.description || t("payments.tuitionFee")}
                     </p>
                     {p.dueDate && (
                       <p className="font-heading text-xs text-text-muted m-0 mt-1">
-                        Due: {format(new Date(p.dueDate), "MMM dd, yyyy")}
+                        {t("payments.dueLabel", { date: format(new Date(p.dueDate), "MMM dd, yyyy") })}
                       </p>
                     )}
                   </div>
@@ -266,7 +264,7 @@ const PaymentPage = () => {
                       className="flex items-center gap-2 px-4 py-2 bg-primary text-white border-none rounded-lg font-body text-sm cursor-pointer shrink-0"
                     >
                       <CreditCard size={16} />
-                      Pay
+                      {t("payments.pay")}
                     </button>
                   </div>
                 </div>
@@ -280,21 +278,21 @@ const PaymentPage = () => {
         <div className="bg-white border border-border-color rounded-xl p-8 text-center shadow-sm">
           <Check size={48} color="#4F378A" className="mx-auto mb-3" />
           <p className="font-heading font-semibold text-base text-text-primary m-0">
-            All Caught Up!
+            {t("payments.allCaughtUp")}
           </p>
           <p className="font-heading text-sm text-text-secondary m-0 mt-1">
-            You have no outstanding payments.
+            {t("payments.noOutstanding")}
           </p>
         </div>
       )}
 
       <div>
         <h3 className="font-heading font-semibold text-lg sm:text-xl m-0 mb-4 text-text-primary">
-          Payment History
+          {t("payments.paymentHistory")}
         </h3>
         {paidPayments.length === 0 ? (
           <div className="bg-white border border-border-color rounded-xl p-8 text-center shadow-sm">
-            <p className="font-heading text-text-muted text-sm m-0">No payment records yet.</p>
+            <p className="font-heading text-text-muted text-sm m-0">{t("payments.noRecords")}</p>
           </div>
         ) : (
           <div className="bg-white border border-border-color rounded-xl overflow-hidden shadow-sm">
@@ -302,23 +300,23 @@ const PaymentPage = () => {
               <table className="w-full border-collapse min-w-[500px]">
                 <thead>
                   <tr className="border-b border-border-color bg-bg-light">
-                    <th className="text-left px-4 sm:px-6 py-3 font-heading font-semibold text-[10px] sm:text-xs tracking-wider uppercase text-text-secondary">
-                      Date
+                    <th className="text-start px-4 sm:px-6 py-3 font-heading font-semibold text-[10px] sm:text-xs tracking-wider uppercase text-text-secondary">
+                      {t("common.date")}
                     </th>
-                    <th className="text-left px-4 sm:px-6 py-3 font-heading font-semibold text-[10px] sm:text-xs tracking-wider uppercase text-text-secondary">
-                      Semester
+                    <th className="text-start px-4 sm:px-6 py-3 font-heading font-semibold text-[10px] sm:text-xs tracking-wider uppercase text-text-secondary">
+                      {t("common.semester")}
                     </th>
-                    <th className="text-left px-4 sm:px-6 py-3 font-heading font-semibold text-[10px] sm:text-xs tracking-wider uppercase text-text-secondary">
-                      Method
+                    <th className="text-start px-4 sm:px-6 py-3 font-heading font-semibold text-[10px] sm:text-xs tracking-wider uppercase text-text-secondary">
+                      {t("payments.method")}
                     </th>
-                    <th className="text-left px-4 sm:px-6 py-3 font-heading font-semibold text-[10px] sm:text-xs tracking-wider uppercase text-text-secondary">
-                      Transaction
+                    <th className="text-start px-4 sm:px-6 py-3 font-heading font-semibold text-[10px] sm:text-xs tracking-wider uppercase text-text-secondary">
+                      {t("payments.transaction")}
                     </th>
-                    <th className="text-right px-4 sm:px-6 py-3 font-heading font-semibold text-[10px] sm:text-xs tracking-wider uppercase text-text-secondary">
-                      Amount
+                    <th className="text-end px-4 sm:px-6 py-3 font-heading font-semibold text-[10px] sm:text-xs tracking-wider uppercase text-text-secondary">
+                      {t("payments.amount")}
                     </th>
                     <th className="text-center px-4 sm:px-6 py-3 font-heading font-semibold text-[10px] sm:text-xs tracking-wider uppercase text-text-secondary">
-                      Status
+                      {t("common.status")}
                     </th>
                   </tr>
                 </thead>
@@ -332,12 +330,12 @@ const PaymentPage = () => {
                         {p.semesterName || "-"}
                       </td>
                       <td className="px-4 sm:px-6 py-3 font-heading text-sm text-text-secondary capitalize">
-                        {(p.paymentMethod || "-").replace(/_/g, " ")}
+                        {p.paymentMethod ? t(`payments.methods.${p.paymentMethod}`) : "-"}
                       </td>
                       <td className="px-4 sm:px-6 py-3 font-body text-xs text-text-muted">
                         {p.transactionId || "-"}
                       </td>
-                      <td className="px-4 sm:px-6 py-3 font-heading font-bold text-sm text-right text-primary">
+                      <td className="px-4 sm:px-6 py-3 font-heading font-bold text-sm text-end text-primary">
                         ${p.amount?.toFixed(2)}
                       </td>
                       <td className="px-4 sm:px-6 py-3 text-center">

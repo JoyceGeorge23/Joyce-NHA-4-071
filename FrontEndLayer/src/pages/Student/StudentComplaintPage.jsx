@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useComplaint } from "../../hooks/useComplaint";
+import { useLanguage } from "../../i18n/LanguageContext";
 import PageHeader from "../../shared/components/PageHeader";
 import StatusBadge from "../../shared/components/StatusBadge";
 import LoadingSkeleton from "../../shared/components/LoadingSkeleton";
@@ -10,6 +11,7 @@ const btnPrimary = "flex items-center p-[9px_16px] gap-2 bg-primary rounded-lg b
 
 const StudentComplaintPage = () => {
   const { complaints, loadComplaints, submitComplaint, loading, error } = useComplaint();
+  const { t } = useLanguage();
   const [showForm, setShowForm] = useState(false);
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
@@ -23,11 +25,13 @@ const StudentComplaintPage = () => {
     if (!subject.trim() || !description.trim()) return;
     setSubmitting(true);
     try {
-      await submitComplaint({ subject, description });
-      setSubject("");
-      setDescription("");
-      setShowForm(false);
-      loadComplaints();
+      const res = await submitComplaint({ subject, description });
+      if (res?.meta?.requestStatus === "fulfilled") {
+        setSubject("");
+        setDescription("");
+        setShowForm(false);
+        loadComplaints();
+      }
     } finally {
       setSubmitting(false);
     }
@@ -37,10 +41,10 @@ const StudentComplaintPage = () => {
 
   return (
     <div className="flex flex-col gap-6 md:gap-8 max-w-[960px] mx-auto">
-      <PageHeader title="Complaints" subtitle="Submit and track your complaints">
+      <PageHeader title={t("complaints.title")} subtitle={t("complaints.subtitle")}>
         <button className={btnPrimary} onClick={() => setShowForm(!showForm)}>
           <Plus size={16} />
-          <span className="hidden sm:inline">New Complaint</span>
+          <span className="hidden sm:inline">{t("complaints.newComplaint")}</span>
         </button>
       </PageHeader>
 
@@ -51,18 +55,18 @@ const StudentComplaintPage = () => {
       {showForm && (
         <div className="bg-white border border-primary rounded-xl p-4 sm:p-6 shadow-sm">
           <h3 className="font-heading font-semibold text-base sm:text-lg m-0 mb-4 text-text-primary">
-            Submit a Complaint
+            {t("complaints.formTitle")}
           </h3>
           <div className="flex flex-col gap-3">
             <input
               type="text"
-              placeholder="Subject"
+              placeholder={t("complaints.subjectPlaceholder")}
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               className="p-[10px_12px] border border-border-color rounded-lg font-heading text-sm"
             />
             <textarea
-              placeholder="Describe your complaint in detail..."
+              placeholder={t("complaints.descriptionPlaceholder")}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               rows={5}
@@ -75,13 +79,13 @@ const StudentComplaintPage = () => {
               disabled={!subject.trim() || !description.trim() || submitting}
               className={`${btnPrimary} ${!subject.trim() || !description.trim() ? "opacity-50" : ""}`}
             >
-              {submitting ? "Submitting..." : "Submit Complaint"}
+              {submitting ? t("common.submitting") : t("complaints.submitButton")}
             </button>
             <button
               onClick={() => setShowForm(false)}
               className="px-4 py-2 border border-text-muted rounded-lg bg-transparent text-primary font-body text-sm sm:text-base cursor-pointer"
             >
-              Cancel
+              {t("common.cancel")}
             </button>
           </div>
         </div>
@@ -89,12 +93,12 @@ const StudentComplaintPage = () => {
 
       <div className="flex flex-col gap-3 sm:gap-4">
         <h3 className="font-heading font-semibold text-lg sm:text-xl m-0 text-text-primary">
-          My Complaints
+          {t("complaints.myComplaints")}
         </h3>
 
         {(!complaints || complaints.length === 0) ? (
           <div className="p-8 text-center font-heading text-text-muted">
-            No complaints yet.
+            {t("complaints.empty")}
           </div>
         ) : (
           complaints.map((complaint) => (
@@ -108,12 +112,12 @@ const StudentComplaintPage = () => {
                 </div>
                 <StatusBadge status={complaint.status} />
               </div>
-              <p className="font-heading text-sm text-text-secondary m-0 sm:ml-8">
+              <p className="font-heading text-sm text-text-secondary m-0 sm:ms-8">
                 {complaint.description}
               </p>
               {complaint.createdAt && (
-                <p className="font-heading text-xs text-text-muted mt-2 sm:ml-8">
-                  Submitted {format(new Date(complaint.createdAt), "MMM dd, yyyy")}
+                <p className="font-heading text-xs text-text-muted mt-2 sm:ms-8">
+                  {t("complaints.submittedOn", { date: format(new Date(complaint.createdAt), "MMM dd, yyyy") })}
                 </p>
               )}
             </div>

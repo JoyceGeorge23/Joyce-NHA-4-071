@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchAllUsers } from "../../store/admin/adminThunks";
+import { updateUser } from "../../services/adminService";
 import {
   Search, UserPlus, Filter, Download, Printer, Edit2,
   Ban, CheckCircle, RotateCcw, ChevronLeft, ChevronRight,
@@ -78,8 +79,12 @@ const UserManagement = () => {
     setIsModalOpen(true);
   };
 
-  const handleSaveUser = (userData) => {
+  const handleSaveUser = async (userData) => {
     if (selectedUser) {
+      await updateUser(selectedUser._id, {
+        role: userData.role,
+        isActive: userData.isActive,
+      });
       setLocalUsers((prev) =>
         prev.map((u) => (u._id === selectedUser._id ? { ...u, ...userData } : u))
       );
@@ -93,9 +98,12 @@ const UserManagement = () => {
     }
   };
 
-  const handleToggleStatus = (userId) => {
+  const handleToggleStatus = async (userId) => {
+    const target = localUsers.find((u) => u._id === userId);
+    const nextActive = target ? !target.isActive : false;
+    await updateUser(userId, { isActive: nextActive });
     setLocalUsers((prev) =>
-      prev.map((u) => (u._id === userId ? { ...u, isActive: !u.isActive } : u))
+      prev.map((u) => (u._id === userId ? { ...u, isActive: nextActive } : u))
     );
   };
 
@@ -453,10 +461,10 @@ const UserManagement = () => {
           </div>
           <div className="flex items-baseline gap-3 mt-2">
             <div className="font-heading font-bold text-3xl text-[#4CD7F6]">
-              3,842
+              {localUsers.filter((u) => u.role === "student").length}
             </div>
             <div className="font-heading text-xs font-semibold text-[#4ADE80]">
-              ↗ +12% this year
+              Enrolled Accounts
             </div>
           </div>
           <GraduationCap className="absolute right-3 bottom-2 text-white/5 group-hover:text-white/10 transition-colors pointer-events-none" size={64} />
@@ -469,7 +477,7 @@ const UserManagement = () => {
           </div>
           <div className="flex items-baseline gap-3 mt-2">
             <div className="font-heading font-bold text-3xl text-admin-text">
-              284
+              {localUsers.filter((u) => u.role === "professor").length}
             </div>
             <div className="font-heading text-xs text-admin-text-muted">
               Active Professors
@@ -481,14 +489,14 @@ const UserManagement = () => {
         {/* Card 3 */}
         <div className="relative bg-admin-card border border-admin-border rounded-lg p-5 overflow-hidden flex flex-col justify-between h-24 group hover:border-[#E9DDFF]/30 transition-colors">
           <div className="font-heading font-bold text-[11px] text-admin-text-muted uppercase tracking-[0.55px]">
-            Admin Logins (24h)
+            Advisors & Admins
           </div>
           <div className="flex items-baseline gap-3 mt-2">
             <div className="font-heading font-bold text-3xl text-admin-text">
-              18
+              {localUsers.filter((u) => u.role === "advisor" || u.role === "admin").length}
             </div>
             <div className="font-heading text-xs text-admin-text-muted">
-              Global locations
+              Staff Accounts
             </div>
           </div>
           <Shield className="absolute right-3 bottom-2 text-white/5 group-hover:text-white/10 transition-colors pointer-events-none" size={64} />

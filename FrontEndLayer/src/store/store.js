@@ -1,4 +1,4 @@
-import { configureStore } from '@reduxjs/toolkit';
+import { configureStore, combineReducers } from '@reduxjs/toolkit';
 import authReducer from './auth/authSlice';
 import studentReducer from './student/studentSlice';
 import courseReducer from './course/courseSlice';
@@ -20,27 +20,43 @@ import transcriptReducer from './transcript/transcriptSlice';
 import studyPlanReducer from './studyPlan/studyPlanSlice';
 import settingsReducer from './settings/settingsSlice';
 
+const appReducer = combineReducers({
+  auth: authReducer,
+  student: studentReducer,
+  course: courseReducer,
+  enrollment: enrollmentReducer,
+  complaint: complaintReducer,
+  payment: paymentReducer,
+  semester: semesterReducer,
+  advisor: advisorReducer,
+  professor: professorReducer,
+  admin: adminReducer,
+  department: departmentReducer,
+  advisingSession: advisingSessionReducer,
+  assignment: assignmentReducer,
+  notification: notificationReducer,
+  attendance: attendanceReducer,
+  schedule: scheduleReducer,
+  exam: examReducer,
+  transcript: transcriptReducer,
+  studyPlan: studyPlanReducer,
+  settings: settingsReducer,
+});
+
+const rootReducer = (state, action) => {
+  if (
+    action.type === 'auth/logout/fulfilled' ||
+    action.type === 'auth/logout/rejected'
+  ) {
+    return appReducer(undefined, action);
+  }
+  if (action.type === 'auth/login/fulfilled') {
+    // Reset all role/portal slices on fresh login so stale errors/data from a previous role never leak
+    return appReducer({ auth: state?.auth }, action);
+  }
+  return appReducer(state, action);
+};
+
 export const store = configureStore({
-  reducer: {
-    auth: authReducer,
-    student: studentReducer,
-    course: courseReducer,
-    enrollment: enrollmentReducer,
-    complaint: complaintReducer,
-    payment: paymentReducer,
-    semester: semesterReducer,
-    advisor: advisorReducer,
-    professor: professorReducer,
-    admin: adminReducer,
-    department: departmentReducer,
-    advisingSession: advisingSessionReducer,
-    assignment: assignmentReducer,
-    notification: notificationReducer,
-    attendance: attendanceReducer,
-    schedule: scheduleReducer,
-    exam: examReducer,
-    transcript: transcriptReducer,
-    studyPlan: studyPlanReducer,
-    settings: settingsReducer,
-  },
+  reducer: rootReducer,
 });

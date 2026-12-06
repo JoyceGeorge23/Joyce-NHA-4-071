@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useSchedule } from "../../hooks/useSchedule";
+import { useLanguage } from "../../i18n/LanguageContext";
 import PageHeader from "../../shared/components/PageHeader";
 import LoadingSkeleton from "../../shared/components/LoadingSkeleton";
 import { Clock, MapPin, User } from "lucide-react";
@@ -16,6 +17,7 @@ const getCourseColor = (code) => {
 
 const StudentSchedulePage = () => {
   const { schedule, loadSchedule, loading, error } = useSchedule();
+  const { t } = useLanguage();
 
   useEffect(() => { loadSchedule(); }, []);
 
@@ -24,7 +26,7 @@ const StudentSchedulePage = () => {
   if (loading) return <LoadingSkeleton count={3} />;
   return (
     <div className="flex flex-col gap-6 md:gap-8 max-w-[960px] mx-auto">
-      <PageHeader title="My Schedule" subtitle="Weekly class schedule" />
+      <PageHeader title={t("schedule.title")} subtitle={t("schedule.subtitle")} />
 
       {error && (
         <div className="p-4 bg-danger/10 border border-danger rounded-lg text-danger font-heading text-sm">{error}</div>
@@ -34,12 +36,12 @@ const StudentSchedulePage = () => {
         <table className="w-full border-collapse min-w-[600px]">
           <thead>
             <tr className="bg-bg-light">
-              <th className="px-3 sm:px-4 py-3 text-left font-heading font-semibold text-[10px] sm:text-xs tracking-wider uppercase text-text-secondary border-b border-border w-16 sm:w-20">
-                Time
+              <th className="px-3 sm:px-4 py-3 text-start font-heading font-semibold text-[10px] sm:text-xs tracking-wider uppercase text-text-secondary border-b border-border w-16 sm:w-20">
+                {t("common.time")}
               </th>
               {days.map((day) => (
                 <th key={day} className="px-3 sm:px-4 py-3 text-center font-heading font-semibold text-[10px] sm:text-xs tracking-wider uppercase text-text-secondary border-b border-border">
-                  {day}
+                  {t(`common.days.${day}`) || day}
                 </th>
               ))}
             </tr>

@@ -4,7 +4,7 @@ import {
   fetchDashboardOverview, fetchNotifications,
   fetchGradeBook, fetchPerformanceAnalytics, fetchSchedule,
   fetchOfferingStudents, addAssignment,
-  fetchProfessorCourses, fetchGlobalAssignments, fetchAttendanceRecords,
+  fetchProfessorCourses, createProfessorCourse, fetchGlobalAssignments, fetchAttendanceRecords,
 } from './professorThunks';
 
 const initialState = {
@@ -75,8 +75,17 @@ const professorSlice = createSlice({
       .addCase(addAssignment.rejected, handleRejected)
 
       .addCase(fetchProfessorCourses.pending, handlePending)
-      .addCase(fetchProfessorCourses.fulfilled, (state, action) => { state.loading = false; state.courses = action.payload; })
+      .addCase(fetchProfessorCourses.fulfilled, (state, action) => { state.loading = false; state.courses = action.payload; state.offerings = action.payload; })
       .addCase(fetchProfessorCourses.rejected, handleRejected)
+
+      .addCase(createProfessorCourse.pending, (state) => { state.error = null; })
+      .addCase(createProfessorCourse.fulfilled, (state, action) => {
+        if (action.payload) {
+          state.courses = [action.payload, ...(state.courses || [])];
+          state.offerings = [action.payload, ...(state.offerings || [])];
+        }
+      })
+      .addCase(createProfessorCourse.rejected, (state, action) => { state.error = action.payload; })
 
       .addCase(fetchGlobalAssignments.pending, handlePending)
       .addCase(fetchGlobalAssignments.fulfilled, (state, action) => { state.loading = false; state.assignments = action.payload; })

@@ -19,36 +19,96 @@ const SystemSettings = () => {
   const [sessionTimeout, setSessionTimeout] = useState(false);
 
   // RBAC Matrix
-  const [rbacMatrix, setRbacMatrix] = useState([]);
+  const [rbacMatrix, setRbacMatrix] = useState([
+    { id: "users", module: "User & Role Provisioning", superAdmin: true, registrar: true, deptHead: false, facultyLead: false },
+    { id: "courses", module: "Course Catalog & Offerings", superAdmin: true, registrar: true, deptHead: true, facultyLead: true },
+    { id: "grades", module: "Final Grade Publishing", superAdmin: true, registrar: true, deptHead: true, facultyLead: true },
+    { id: "policies", module: "Academic Policy Overrides", superAdmin: true, registrar: true, deptHead: true, facultyLead: false },
+    { id: "settings", module: "Security & API Gateways", superAdmin: true, registrar: false, deptHead: false, facultyLead: false },
+  ]);
 
   // Branding
-  const [institutionName, setInstitutionName] = useState("");
-  const [primaryColor, setPrimaryColor] = useState("");
-  const [accentColor, setAccentColor] = useState("");
+  const [institutionName, setInstitutionName] = useState("Morshed University");
+  const [primaryColor, setPrimaryColor] = useState("#ADC6FF");
+  const [accentColor, setAccentColor] = useState("#4CD7F6");
+  const [saving, setSaving] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState(null);
+
+  const normalizeHex = (val, fallback) => {
+    const str = String(val || "").trim();
+    if (/^#[0-9A-Fa-f]{6}$/.test(str)) return str.toUpperCase();
+    if (/^#[0-9A-Fa-f]{3}$/.test(str)) {
+      return (
+        "#" +
+        str[1] + str[1] + str[2] + str[2] + str[3] + str[3]
+      ).toUpperCase();
+    }
+    return fallback;
+  };
+
+  const applyBrandingCssVars = (primary, accent) => {
+    const validPrimary = normalizeHex(primary, null);
+    const validAccent = normalizeHex(accent, null);
+    const root = document.documentElement;
+    if (validPrimary) {
+      root.style.setProperty("--color-admin-accent", validPrimary);
+      root.style.setProperty("--color-branding-primary", validPrimary);
+    }
+    if (validAccent) {
+      root.style.setProperty("--color-admin-cyan", validAccent);
+      root.style.setProperty("--color-branding-accent", validAccent);
+    }
+  };
 
   useEffect(() => {
     getSettings().then((result) => {
       if (result.success && result.data) {
-        const grouped = { apiGateway: {}, securityProtocol: {}, notifications: {}, integrations: {} };
+        const grouped = {
+          apiGateway: {},
+          securityProtocol: {},
+          globalBranding: {},
+          notifications: {},
+          integrations: {},
+        };
         Object.entries(result.data).forEach(([key, value]) => {
-          if (key.startsWith('apiGateway.')) grouped.apiGateway[key.replace('apiGateway.', '')] = value;
-          else if (key.startsWith('securityProtocol.')) grouped.securityProtocol[key.replace('securityProtocol.', '')] = value;
-          else if (key.startsWith('notifications.')) grouped.notifications[key.replace('notifications.', '')] = value;
-          else if (key.startsWith('integrations.')) grouped.integrations[key.replace('integrations.', '')] = value;
+          if (key.startsWith("apiGateway.")) grouped.apiGateway[key.replace("apiGateway.", "")] = value;
+          else if (key.startsWith("securityProtocol.")) grouped.securityProtocol[key.replace("securityProtocol.", "")] = value;
+          else if (key.startsWith("globalBranding.")) grouped.globalBranding[key.replace("globalBranding.", "")] = value;
+          else if (key.startsWith("notifications.")) grouped.notifications[key.replace("notifications.", "")] = value;
+          else if (key.startsWith("integrations.")) grouped.integrations[key.replace("integrations.", "")] = value;
           else grouped.apiGateway[key] = value;
         });
         setSettingsData(grouped);
         setApiKey(grouped.apiGateway.masterKey || "");
         setRateLimit(grouped.apiGateway.rateLimit || "");
         setWebhookUrl(grouped.apiGateway.webhookUrl || "");
-        setMfaEnforced(grouped.securityProtocol.mfaEnforced || false);
-        setSessionTimeout(grouped.securityProtocol.sessionAutoTimeout || false);
-        setInstitutionName(grouped.apiGateway.institutionName || "");
-        setPrimaryColor(grouped.apiGateway.primaryColor || "");
-        setAccentColor(grouped.apiGateway.accentColor || "");
+        setMfaEnforced(Boolean(grouped.securityProtocol.mfaEnforced));
+        setSessionTimeout(Boolean(grouped.securityProtocol.sessionAutoTimeout));
+
+        const loadedName =
+          grouped.globalBranding.institutionName ||
+          grouped.apiGateway.institutionName ||
+          "Morshed University";
+        const loadedPrimary =
+          grouped.globalBranding.primaryColor ||
+          grouped.apiGateway.primaryColor ||
+          "#ADC6FF";
+        const loadedAccent =
+          grouped.globalBranding.accentColor ||
+          grouped.apiGateway.accentColor ||
+          "#4CD7F6";
+
+        setInstitutionName(loadedName);
+        setPrimaryColor(loadedPrimary);
+        setAccentColor(loadedAccent);
+        applyBrandingCssVars(loadedPrimary, loadedAccent);
       }
     });
   }, []);
+
+  useEffect(() => {
+    applyBrandingCssVars(primaryColor, accentColor);
+  }, [primaryColor, accentColor]);
 
   const handleCopyKey = () => {
     navigator.clipboard.writeText(apiKey);
@@ -72,6 +132,14 @@ const SystemSettings = () => {
   };
 
   const handleSaveChanges = async () => {
+    const cleanPrimary = normalizeHex(primaryColor, "#ADC6FF");
+    const cleanAccent = normalizeHex(accentColor, "#4CD7F6");
+    setPrimaryColor(cleanPrimary);
+    setAccentColor(cleanAccent);
+    applyBrandingCssVars(cleanPrimary, cleanAccent);
+
+    setSaving(true);
+    setSaveFeedback(null);
     const payload = {
       "apiGateway.masterKey": apiKey,
       "apiGateway.rateLimit": rateLimit,
@@ -79,14 +147,22 @@ const SystemSettings = () => {
       "securityProtocol.mfaEnforced": mfaEnforced,
       "securityProtocol.sessionAutoTimeout": sessionTimeout,
       "globalBranding.institutionName": institutionName,
-      "globalBranding.primaryColor": primaryColor,
-      "globalBranding.accentColor": accentColor,
+      "globalBranding.primaryColor": cleanPrimary,
+      "globalBranding.accentColor": cleanAccent,
     };
     const result = await updateSettings(payload);
+    setSaving(false);
+
     if (result.success) {
-      alert("System settings and RBAC permission overrides saved successfully!");
+      setSaveFeedback({
+        type: "success",
+        text: "System settings & global branding colors saved to MongoDB.",
+      });
     } else {
-      alert("Failed to save settings. Please try again.");
+      setSaveFeedback({
+        type: "error",
+        text: result.error || "Failed to save settings. Please try again.",
+      });
     }
   };
 
@@ -103,6 +179,18 @@ const SystemSettings = () => {
           </p>
         </div>
       </div>
+
+      {saveFeedback && (
+        <div
+          className={`px-4 py-3 rounded-lg border text-sm font-heading ${
+            saveFeedback.type === "success"
+              ? "bg-[#03B5D3]/15 border-[#4CD7F6]/40 text-[#4CD7F6]"
+              : "bg-[#93000A]/25 border-[#FFB4AB]/40 text-[#FFB4AB]"
+          }`}
+        >
+          {saveFeedback.text}
+        </div>
+      )}
 
       {/* Top Row: API & Security Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -420,25 +508,94 @@ const SystemSettings = () => {
                 </div>
 
                 {/* Color Pickers */}
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-[11px] uppercase font-bold text-[#C2C6D6] tracking-wider mb-1.5">
                       Primary Color
                     </label>
-                    <div className="flex items-center gap-2 bg-[#101415] border border-[#424754] rounded px-3 py-2 font-mono text-xs text-[#E0E3E5]">
-                      <span className="w-4 h-4 rounded bg-[#ADC6FF] shrink-0 shadow-sm" />
-                      <span>{primaryColor}</span>
+                    <div className="flex items-center gap-2 bg-[#101415] border border-[#424754] focus-within:border-[#4D8EFF] rounded px-2.5 py-1.5 transition-colors">
+                      <input
+                        type="color"
+                        aria-label="Pick primary color"
+                        value={normalizeHex(primaryColor, "#ADC6FF")}
+                        onChange={(e) => setPrimaryColor(e.target.value.toUpperCase())}
+                        className="w-7 h-7 rounded cursor-pointer border border-[#424754] bg-transparent p-0 shrink-0"
+                      />
+                      <input
+                        type="text"
+                        aria-label="Primary color hex"
+                        value={primaryColor}
+                        onChange={(e) => {
+                          const raw = e.target.value.trim();
+                          setPrimaryColor(raw.startsWith("#") || raw === "" ? raw.toUpperCase() : `#${raw.toUpperCase()}`);
+                        }}
+                        placeholder="#ADC6FF"
+                        maxLength={7}
+                        className="bg-transparent border-none font-mono text-xs text-[#E0E3E5] w-full focus:outline-none uppercase"
+                      />
                     </div>
                   </div>
                   <div>
                     <label className="block text-[11px] uppercase font-bold text-[#C2C6D6] tracking-wider mb-1.5">
                       Accent Color
                     </label>
-                    <div className="flex items-center gap-2 bg-[#101415] border border-[#424754] rounded px-3 py-2 font-mono text-xs text-[#E0E3E5]">
-                      <span className="w-4 h-4 rounded bg-[#4CD7F6] shrink-0 shadow-sm" />
-                      <span>{accentColor}</span>
+                    <div className="flex items-center gap-2 bg-[#101415] border border-[#424754] focus-within:border-[#4D8EFF] rounded px-2.5 py-1.5 transition-colors">
+                      <input
+                        type="color"
+                        aria-label="Pick accent color"
+                        value={normalizeHex(accentColor, "#4CD7F6")}
+                        onChange={(e) => setAccentColor(e.target.value.toUpperCase())}
+                        className="w-7 h-7 rounded cursor-pointer border border-[#424754] bg-transparent p-0 shrink-0"
+                      />
+                      <input
+                        type="text"
+                        aria-label="Accent color hex"
+                        value={accentColor}
+                        onChange={(e) => {
+                          const raw = e.target.value.trim();
+                          setAccentColor(raw.startsWith("#") || raw === "" ? raw.toUpperCase() : `#${raw.toUpperCase()}`);
+                        }}
+                        placeholder="#4CD7F6"
+                        maxLength={7}
+                        className="bg-transparent border-none font-mono text-xs text-[#E0E3E5] w-full focus:outline-none uppercase"
+                      />
                     </div>
                   </div>
+                </div>
+
+                {/* Live Branding Preview & Save */}
+                <div className="mt-2 p-3 rounded-lg bg-[#101415] border border-[#424754] flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className="w-3 h-3 rounded-full"
+                      style={{ backgroundColor: normalizeHex(primaryColor, "#ADC6FF") }}
+                    />
+                    <span className="text-xs font-semibold text-[#E0E3E5]">
+                      {institutionName || "Morshed University"}
+                    </span>
+                    <span
+                      className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider"
+                      style={{
+                        backgroundColor: `${normalizeHex(accentColor, "#4CD7F6")}22`,
+                        color: normalizeHex(accentColor, "#4CD7F6"),
+                        border: `1px solid ${normalizeHex(accentColor, "#4CD7F6")}55`,
+                      }}
+                    >
+                      Live Preview
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={handleSaveChanges}
+                    className="px-3.5 py-1.5 rounded font-heading font-bold text-[11px] uppercase tracking-wider border-none cursor-pointer transition-opacity hover:opacity-90 disabled:opacity-50"
+                    style={{
+                      backgroundColor: normalizeHex(primaryColor, "#ADC6FF"),
+                      color: "#002E6A",
+                    }}
+                  >
+                    {saving ? "Saving..." : "Save Branding"}
+                  </button>
                 </div>
               </div>
             </div>

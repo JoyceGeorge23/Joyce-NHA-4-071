@@ -26,6 +26,19 @@ const notificationSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    senderName: {
+      type: String,
+      trim: true,
+    },
+    recipientLabel: {
+      type: String,
+      trim: true,
+    },
+    attachment: {
+      name: { type: String, trim: true },
+      size: { type: Number },
+      mimeType: { type: String, trim: true },
+    },
   },
   { timestamps: true },
 );
